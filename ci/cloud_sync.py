@@ -213,7 +213,7 @@ def run(meta, audio):
                 t += win
         elif meta.get("refine"):
             ww = refine(wm, pcm, lines, fo, res)  # ทั้งเพลง ช้ามาก ใช้เฉพาะเมื่อขอ
-        elif meta.get("check", True):
+        elif meta.get("check"):  # ทดสอบแล้วแก้ได้น้อย (2/13 บรรทัด) แต่ช้าขึ้น 6 นาที → ปิดไว้ก่อน
             # ตรวจซ้ำเฉพาะบรรทัดที่น่าสงสัย (≤5 ช่วง × 14 วิ) — แก้เนื้อที่ AI ลากผิด/ขึ้นก่อนเสียง
             sus = suspects(fo, res); wins = windows_for(fo, sus, len(pcm) / 16000.0)
             print("  ตรวจซ้ำ", len(sus), "บรรทัด ใน", len(wins), "ช่วง", flush=True)
