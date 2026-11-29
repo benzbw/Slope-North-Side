@@ -76,18 +76,41 @@ def _align(A, B):
         elif p == 1: i -= 1
         else: j -= 1
     return mp
-def refine(wm, pcm, lines, fo, res, win=12.0, step=10.0):
+def suspects(fo, res):
+    """บรรทัดที่น่าจะผิด: AI ไม่มั่นใจ หรือมีคำถูกลากยาวผิดปกติ"""
+    import statistics
+    out = []
+    for j, q in enumerate(fo):
+        U = q.get("units") or []
+        if not U or q.get("S") is None: continue
+        c = (res.get("conf") or [1] * len(fo))[j]
+        g = [U[i + 1][2] - U[i][2] for i in range(len(U) - 1)]
+        med = statistics.median(g) if g else .3
+        bad = c < .75 or any(x > max(1.2, 6 * med) for x in g)
+        if bad: out.append(j)
+    return out
+def windows_for(fo, idx, n, maxw=5, span=14.0):
+    ws = []
+    for j in idx:
+        a = max(0.0, fo[j]["S"] - 1.5); b = min(n, (fo[j].get("E") or fo[j]["S"] + 3) + 1.5)
+        if ws and a <= ws[-1][1] and b - ws[-1][0] <= span: ws[-1][1] = max(ws[-1][1], b)
+        else:
+            while b - a > span: ws.append([a, a + span]); a += span - 2
+            ws.append([a, b])
+    return ws[:maxw]
+def refine(wm, pcm, lines, fo, res, win=12.0, step=10.0, wins=None):
     import statistics
     n = len(pcm) / 16000.0; ww = []; cand = {}
     S0 = [q.get("S") for q in fo]; E0 = [q.get("E") for q in fo]
-    t = max(0.0, (min([s for s in S0 if s is not None] or [0]) - 1.0))
-    while t < n - 1:
-        a, b = t, min(n, t + win)
+    if wins is None:
+        wins = []; t = max(0.0, (min([s for s in S0 if s is not None] or [0]) - 1.0))
+        while t < n - 1: wins.append([t, min(n, t + win)]); t += step
+    for a, b in wins:
         idx = [j for j in range(len(fo)) if S0[j] is not None and S0[j] < b + 2.5 and (E0[j] or S0[j] + 2) > a - 2.5]
         if idx:
             lo, hi = max(0, idx[0] - 1), min(len(fo), idx[-1] + 2); idx = list(range(lo, hi))
             prompt = " ".join(lines[j] for j in idx)[:700]
-            segs, info = wm.transcribe(pcm[int(a * 16000):int(b * 16000)], language="th", word_timestamps=True, beam_size=5,
+            segs, info = wm.transcribe(pcm[int(a * 16000):int(b * 16000)], language="th", word_timestamps=True, beam_size=3,
                                        condition_on_previous_text=False, vad_filter=False, initial_prompt=prompt)
             B = []; BT = []
             for sg in segs:
@@ -107,13 +130,12 @@ def refine(wm, pcm, lines, fo, res, win=12.0, step=10.0):
                     tv = min(v)
                     if a + .5 < tv < b - .5 or (a == 0 and tv < b - .5):  # ขอบหน้าต่างเชื่อไม่ได้
                         cand.setdefault(key, []).append(tv)
-        t += step
     nfix = 0
     for j, q in enumerate(fo):
         U = q.get("units") or []
         if len(U) < 2 or S0[j] is None: continue
         got = {i: statistics.median(cand[(j, i)]) for i in range(len(U)) if (j, i) in cand}
-        if len(got) < max(2, .6 * len(U)): continue
+        if len(got) < max(2, .7 * len(U)): continue
         ks = sorted(got); tt = [got[k] for k in ks]
         if any(tt[i + 1] <= tt[i] for i in range(len(tt) - 1)): continue
         if any(tt[i + 1] - tt[i] > 2.5 for i in range(len(tt) - 1)): continue
@@ -190,7 +212,13 @@ def run(meta, audio):
                     ww.extend([w.word, round(w.start + t, 2), round(w.end + t, 2), round(w.probability, 2)] for w in sg.words if w.start < win + .5)
                 t += win
         elif meta.get("refine"):
-            ww = refine(wm, pcm, lines, fo, res)  # ช้ามาก (~25 นาที/เพลง บน CPU ฟรี) ใช้เฉพาะเมื่อขอ
+            ww = refine(wm, pcm, lines, fo, res)  # ทั้งเพลง ช้ามาก ใช้เฉพาะเมื่อขอ
+        elif meta.get("check", True):
+            # ตรวจซ้ำเฉพาะบรรทัดที่น่าสงสัย (≤5 ช่วง × 14 วิ) — แก้เนื้อที่ AI ลากผิด/ขึ้นก่อนเสียง
+            sus = suspects(fo, res); wins = windows_for(fo, sus, len(pcm) / 16000.0)
+            print("  ตรวจซ้ำ", len(sus), "บรรทัด ใน", len(wins), "ช่วง", flush=True)
+            ww = refine(wm, pcm, lines, fo, res, wins=wins) if wins else []
+            res["checked"] = sus
         else:
             segs, info = wm.transcribe(pcm, language="th", word_timestamps=True, beam_size=2, condition_on_previous_text=False,
                                        initial_prompt=("Bedupbiw, Slope North Side. " + " ".join(lines))[:600],
