@@ -291,14 +291,26 @@ async function home(){if(S.crashed){toastS("เปิดโปรเจกต์
  $("sx-me").onclick=function(ev){menuAt(ev.currentTarget,[["ออกจากระบบ",logout]].concat(BRANDED?[["ดูปัญหาที่แจ้งเข้ามา",function(){bot.open();bot.say("ai","รายการแจ้งปัญหาและข้อผิดพลาดทั้งหมดถูกเก็บไว้ในระบบ Claude จะเข้ามาตรวจและแก้ให้ตามรอบตรวจอัตโนมัติ หรือสั่งในแชทว่า \"ตรวจปัญหาที่แจ้งเข้ามา\" ได้เลย")}]]:[]),true)};
  if(!BRANDED){var dg=$("sx-demo");var dp={id:"demo",name:"Dangerous",artist:"Bedupbiw",feat:"Killmonker",info:{theme:0,synced:true}};dg.appendChild(card(dp,true))}
  renderGrid();lanCard();writeCard();
- try{PROJ=await Store.list();renderGrid()}catch(e){Store.log("error",{msg:"list: "+(e&&e.message||e)});$("sx-cnt").textContent="โหลดรายการไม่สำเร็จ ลองรีเฟรช"}}
+ try{PROJ=await Store.list();renderGrid();purgeTrash()}catch(e){Store.log("error",{msg:"list: "+(e&&e.message||e)});$("sx-cnt").textContent="โหลดรายการไม่สำเร็จ ลองรีเฟรช"}}
 function renderGrid(){var g=$("sx-grid");if(!g)return;g.innerHTML="";
- PROJ.forEach(function(p){g.appendChild(card(p))});
+ var TR=PROJ.filter(function(p){return p.trashed}),LIVE=PROJ.filter(function(p){return !p.trashed});
+ LIVE.forEach(function(p){g.appendChild(card(p))});
  var nw=h('<div class="sx-card" tabindex="0" role="button" aria-label="สร้างเพลงใหม่"><div class="sx-new"><span>+</span><b>เพลงใหม่</b><small>ใส่ชื่อ เนื้อ และไฟล์เพลง</small></div></div>');nw.onclick=newDialog;nw.onkeydown=function(e){if(e.key=="Enter")newDialog()};g.appendChild(nw);
- if(!PROJ.length)g.insertBefore(h('<div class="sx-empty"><b>ยังไม่มีเพลงในบัญชีนี้</b><br>เริ่มจากกด "+ เพลงใหม่" ใส่ชื่อเพลง ไฟล์เพลง และเนื้อเพลง แล้วแอปจะพาไปซิงค์ ทำสไตล์ และส่งออกวิดีโอ'+(BRANDED?'':' หรือดูตัวอย่างผลงานด้านล่างก่อนก็ได้')+'</div>'),g.firstChild);
- var syn=PROJ.filter(function(p){return p.info&&p.info.synced}).length;
- $("sx-stats").innerHTML='<div><b>'+PROJ.length+'</b>เพลง</div><div><b>'+syn+'</b>ซิงค์แล้ว</div><div><b>'+(PROJ[0]?esc(ago(PROJ[0].updated)):"–")+'</b>แก้ล่าสุด</div>';
- $("sx-cnt").textContent=PROJ.length?PROJ.length+" โปรเจกต์":""}
+ if(!LIVE.length)g.insertBefore(h('<div class="sx-empty"><b>ยังไม่มีเพลงในบัญชีนี้</b><br>เริ่มจากกด "+ เพลงใหม่" ใส่ชื่อเพลง ไฟล์เพลง และเนื้อเพลง แล้วแอปจะพาไปซิงค์ ทำสไตล์ และส่งออกวิดีโอ'+(BRANDED?'':' หรือดูตัวอย่างผลงานด้านล่างก่อนก็ได้')+'</div>'),g.firstChild);
+ var syn=LIVE.filter(function(p){return p.info&&p.info.synced}).length;
+ $("sx-stats").innerHTML='<div><b>'+LIVE.length+'</b>เพลง</div><div><b>'+syn+'</b>ซิงค์แล้ว</div><div><b>'+(LIVE[0]?esc(ago(LIVE[0].updated)):"–")+'</b>แก้ล่าสุด</div>';
+ $("sx-cnt").textContent=LIVE.length?LIVE.length+" โปรเจกต์":"";
+ var tb=$("sx-trash");if(tb)tb.remove();if(TR.length){tb=h('<button class="sx-pill" id="sx-trash" style="margin-top:14px">🗑 ถังขยะ ('+TR.length+') · กู้คืนได้</button>');tb.onclick=trashDialog;g.parentNode.appendChild(tb)}}
+/* ถังขยะ: ลบแล้วยังกู้คืนได้ 30 วัน ก่อนลบถาวรอัตโนมัติ */
+function trashDialog(){var TR=PROJ.filter(function(p){return p.trashed});var m=modal('<button class="sx-x" aria-label="ปิด">×</button><h3>🗑 ถังขยะ</h3><p class="sx-note">โปรเจกต์ที่ลบจะอยู่ที่นี่ 30 วัน กด "กู้คืน" เพื่อเอากลับ</p><div id="sx-trl" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div><button class="sx-btn ghost" id="sx-tre" style="margin-top:14px;width:100%">ล้างถังขยะทั้งหมด (ลบถาวร)</button>');
+ var L=$("sx-trl");function row(p){var left=Math.max(0,30-Math.floor((now()-p.trashed)/864e5));var r=h('<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px"><div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.name||"เพลง")+'</b><small style="opacity:.6">เหลือ '+left+' วัน</small></div><button class="sx-pill sx-trr">กู้คืน</button><button class="sx-pill sx-trd" style="color:#ff6b6b">ลบถาวร</button></div>');
+  r.querySelector(".sx-trr").onclick=async function(){await Store.patch(p.id,{trashed:null});p.trashed=null;r.remove();renderGrid();toastS("กู้คืน \""+(p.name||"เพลง")+"\" แล้ว");if(!L.children.length)m.remove()};
+  r.querySelector(".sx-trd").onclick=async function(){if(!sure(this))return;busy("กำลังลบ…");try{await Store.remove(p.id,p);PROJ=PROJ.filter(function(x){return x.id!=p.id});r.remove();renderGrid()}catch(e){toastS("ลบไม่สำเร็จ")}busy();if(!L.children.length)m.remove()};return r}
+ TR.forEach(function(p){L.appendChild(row(p))});
+ $("sx-tre").onclick=async function(){if(!sure(this))return;busy("กำลังลบ…");for(var p of TR){try{await Store.remove(p.id,p)}catch(e){}}PROJ=PROJ.filter(function(x){return !x.trashed});busy();m.remove();renderGrid();toastS("ล้างถังขยะแล้ว")}}
+/* แตะ 2 ครั้งเพื่อยืนยัน (confirm() ถูกบล็อกในบางที่ เช่นแอปใน Claude) */
+function sure(btn){if(btn.dataset.armed)return true;btn.dataset.armed="1";btn.dataset.t=btn.textContent;btn.textContent="แตะอีกครั้งเพื่อยืนยัน";setTimeout(function(){delete btn.dataset.armed;btn.textContent=btn.dataset.t},3000);return false}
+async function purgeTrash(){var old=PROJ.filter(function(p){return p.trashed&&now()-p.trashed>30*864e5});for(var p of old){try{await Store.remove(p.id,p)}catch(e){}}if(old.length){PROJ=PROJ.filter(function(x){return old.indexOf(x)<0});renderGrid()}}
 function card(p,demo){var inf=p.info||{},el=h('<div class="sx-card" tabindex="0" role="button"><div class="sx-art"><canvas width="480" height="480" aria-hidden="true"></canvas><span class="sx-play"></span></div>'+
  '<div class="sx-meta"><b></b><i></i><div class="sx-chips"></div></div></div>');
  el.setAttribute("aria-label","เปิด "+p.name);el.querySelector("b").textContent=p.name;el.querySelector("i").textContent=(p.artist||"")+(p.feat?" ft. "+p.feat:"")+(demo?"":(p.updated?" · "+ago(p.updated):""));
@@ -307,10 +319,10 @@ function card(p,demo){var inf=p.info||{},el=h('<div class="sx-card" tabindex="0"
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{artFor(cv,p)}catch(e){}});
  el.onclick=function(ev){if(ev.target.closest(".sx-more,.sx-menu"))return;openProject(p.id)};el.onkeydown=function(e){if(e.key=="Enter")openProject(p.id)};
  if(!demo){var mb=h('<button class="sx-more" aria-label="ตัวเลือก">⋯</button>');el.querySelector(".sx-art").appendChild(mb);
-  mb.onclick=function(ev){ev.stopPropagation();menuAt(mb,[["เปิด",function(){openProject(p.id)}],["เปลี่ยนชื่อ",function(){renameDialog(p)}],["ส่งออกไปเครื่องอื่น (ไฟล์)",function(){exportProject(p)}],["ซ่อมโปรเจกต์ (ล้างการซิงค์)",function(){repairDialog(p)}],["ลบโปรเจกต์",function(){delDialog(p)},"del"]])}}
+  mb.onclick=function(ev){ev.stopPropagation();menuAt(mb,[["เปิด",function(){openProject(p.id)}],["เปลี่ยนชื่อ",function(){renameDialog(p)}],["ส่งออกไปเครื่องอื่น (ไฟล์)",function(){exportProject(p)}],["ซ่อมโปรเจกต์ (ล้างการซิงค์)",function(){repairDialog(p)}],["ลบโปรเจกต์ (ไปถังขยะ)",function(){delDialog(p)},"del"]],true)}}
  return el}
 function menuAt(anchor,items,top){closeMenus();var m=h('<div class="sx-menu" role="menu"></div>');items.forEach(function(it){var b=h('<button role="menuitem"></button>');b.textContent=it[0];if(it[2])b.className=it[2];b.onclick=function(ev){ev.stopPropagation();closeMenus();it[1]()};m.appendChild(b)});
- if(top){m.style.position="fixed";var r=anchor.getBoundingClientRect();m.style.top=(r.bottom+6)+"px";m.style.right=Math.max(12,innerWidth-r.right)+"px";document.body.appendChild(m);m.style.zIndex=90}else anchor.parentNode.appendChild(m);
+ if(top){m.style.position="fixed";var r=anchor.getBoundingClientRect();m.style.top=(r.bottom+6)+"px";m.style.right=Math.max(12,innerWidth-r.right)+"px";document.body.appendChild(m);m.style.zIndex=90;var mh=m.offsetHeight;if(r.bottom+6+mh>innerHeight-8)m.style.top=Math.max(8,r.top-6-mh)+"px"}else anchor.parentNode.appendChild(m);
  setTimeout(function(){document.addEventListener("click",closeMenus,{once:true})},0)}
 function closeMenus(){document.querySelectorAll(".sx-menu").forEach(function(m){m.remove()})}
 function modal(html){var m=h('<div class="sx-modal" role="dialog" aria-modal="true"><div class="sx-sheet">'+html+'</div></div>');document.body.appendChild(m);
@@ -349,8 +361,8 @@ function newDialog(){var defA=BRANDED?"Bedupbiw":ST.acct.handle;
    Store.log("create",{pid:id});openProject(id)}catch(e){busy();$("sx-ngo").disabled=false;$("sx-ne").textContent="สร้างไม่สำเร็จ: "+(e&&e.message||e.code||e)}}}
 function renameDialog(p){var m=modal('<button class="sx-x" aria-label="ปิด">×</button><h3>เปลี่ยนชื่อ</h3><form class="sx-f" id="sx-rf"><label class="sx-lab">ชื่อเพลง<input class="sx-in" id="sx-rn" maxlength="60"></label><button class="sx-btn" type="submit">บันทึก</button></form>');
  $("sx-rn").value=p.name;$("sx-rf").onsubmit=async function(e){e.preventDefault();var n=$("sx-rn").value.trim();if(!n)return;await Store.patch(p.id,{name:n});p.name=n;m.remove();renderGrid();toastS("เปลี่ยนชื่อแล้ว")}}
-function delDialog(p){var m=modal('<h3>ลบ "'+esc(p.name)+'" ?</h3><p class="sx-note">ลบเนื้อเพลง การซิงค์ ธีม และไฟล์เพลงของโปรเจกต์นี้ ย้อนกลับไม่ได้</p><div class="sx-row2" style="margin-top:14px"><button class="sx-btn ghost" id="sx-dn">ยกเลิก</button><button class="sx-btn" id="sx-dy">ลบถาวร</button></div>');
- $("sx-dn").onclick=function(){m.remove()};$("sx-dy").onclick=async function(){busy("กำลังลบ…");try{await Store.remove(p.id,p);PROJ=PROJ.filter(function(x){return x.id!=p.id});renderGrid();toastS("ลบแล้ว")}catch(e){toastS("ลบไม่สำเร็จ")}busy();m.remove()}}
+function delDialog(p){var m=modal('<h3>ลบ "'+esc(p.name)+'" ?</h3><p class="sx-note">ย้ายไปถังขยะ กู้คืนได้ภายใน 30 วัน (ปุ่ม 🗑 ถังขยะ ใต้รายการเพลง)</p><div class="sx-row2" style="margin-top:14px"><button class="sx-btn ghost" id="sx-dn">ยกเลิก</button><button class="sx-btn" id="sx-dy">ย้ายไปถังขยะ</button></div>');
+ $("sx-dn").onclick=function(){m.remove()};$("sx-dy").onclick=async function(){busy("กำลังลบ…");try{var t=now();await Store.patch(p.id,{trashed:t});p.trashed=t;renderGrid();toastS("ย้ายไปถังขยะแล้ว · กู้คืนได้ 30 วัน")}catch(e){toastS("ลบไม่สำเร็จ")}busy();m.remove()}}
 function repairDialog(p){var m=modal('<h3>ซ่อมโปรเจกต์</h3><p class="sx-note">ใช้เมื่อเปิดเพลงนี้แล้วค้างหรือเนื้อขึ้นเพี้ยน: ล้างข้อมูลการซิงค์ แต่เก็บเนื้อเพลง ธีม และไฟล์เพลงไว้ จากนั้นซิงค์ใหม่ในขั้นที่ 2</p><div class="sx-row2" style="margin-top:14px"><button class="sx-btn ghost" id="sx-rpn">ยกเลิก</button><button class="sx-btn" id="sx-rpy">ล้างการซิงค์</button></div>');
  $("sx-rpn").onclick=function(){m.remove()};$("sx-rpy").onclick=async function(){["bw3","bw3s57l"].forEach(function(k){S.raw.rm("p:"+p.id+":"+k)});S.raw.set("sns:boot:"+p.id,"0");try{await Store.push(p.id)}catch(e){}m.remove();toastS("ล้างการซิงค์แล้ว");Store.log("repair",{pid:p.id})}}
 
