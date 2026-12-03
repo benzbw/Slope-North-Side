@@ -837,7 +837,9 @@ var PAGE=2;try{var pg0=localStorage.getItem("sns:page");if(pg0!=null)PAGE=+pg0||
 function ROLL(){return PAGE>=2}
 /* บรรทัดที่อยู่บนจอ: โหมด 2-3 บรรทัดเลื่อนต่อเนื่อง (บรรทัดที่เพิ่งร้องค้างไว้ด้านบนให้อ่านทัน) */
 function pageIdx(gi){if(gi<0||gi==null)return[];if(ROLL()){var lo=gi;while(lo>0&&LN[lo-1].g==LN[gi].g&&gi-lo<PAGE-1&&!(E&&E[lo-1]!=null&&T[lo]-E[lo-1]>2.4))lo--;/* บรรทัดก่อนหน้าที่หายไปแล้ว (เว้นนานเกิน 2.4 วิ) ไม่ดึงกลับมาโผล่แว็บ */var r=[];for(var q=lo;q<=gi;q++)r.push(q);return r}var o=[];for(var i=0;i<LN.length;i++)if(LN[i].p==gi)o.push(i);return o}
-function pickGi(k,t){var nx=k+1,c=-1;if(nx<N&&T[nx]-t<.12)c=nx;else if(k>=0&&!(k==N-1&&t>T[k]+5)&&!(E&&t>E[k]+2.4))c=k;if(c<0)return -1;return ROLL()?c:LN[c].p}
+/* บรรทัดสุดท้าย: เดิมซ่อนหลังขึ้น 5 วิ ทำให้คำท้ายที่ร้องช้า (เช่น fucking hell) ไม่โผล่ → อยู่ถึงคำสุดท้าย+1.2 วิ */
+function lastHold(k){var h=T[k]+5;try{var ps=wordsOf(k);for(var q=ps.length-1;q>=0;q--){if(ps[q].ad)continue;var wt=wordT(k,ps[q]);if(wt!=null&&isFinite(wt)){h=Math.max(h,wt+1.6)}break}}catch(e){}if(E&&E[k]!=null)h=Math.min(Math.max(h,T[k]+5),Math.max(E[k]+2.4,T[k]+5));return h}
+function pickGi(k,t){var nx=k+1,c=-1;if(nx<N&&T[nx]-t<.12)c=nx;else if(k>=0&&!(k==N-1&&t>lastHold(k))&&!(E&&t>E[k]+2.4))c=k;if(c<0)return -1;return ROLL()?c:LN[c].p}
 function paginate(){try{document.body.classList.toggle("roll",ROLL())}catch(e){}var pid=-1,pg=-1,cnt=0;LN.forEach(function(l){if(l.g!==pg||(PAGE>0&&cnt>=PAGE)){pid++;cnt=0;pg=l.g}l.p=pid;cnt++})}paginate();
 var N=LN.length,EST=[],sum=0,acc=0;LN.forEach(function(l){sum+=l.t.length+6});LN.forEach(function(l){EST.push(18.5+150.5*acc/sum);acc+=l.t.length+6});
 var T=SNS.baked?[18.17, 22.33, 23.65, 26.51, 29.01, 32.15, 34.75, 37.29, 38.99, 41.43, 43.21, 45.29, 47.39, 49.33, 51.35, 58.31, 62.95, 66.1, 67.23, 69.61, 71.31, 73.75, 75.57, 77.97, 79.73, 81.81, 83.87, 86.33, 88.41, 90.55, 91.85, 94.65, 96.31, 98.79, 101.17, 108.43, 113.09, 116.19, 117.53, 120.13, 122.17, 124.29, 126.09, 128.49, 130.59, 132.67, 134.71, 136.97, 138.89, 143.07, 144.99, 147.07, 149.11, 151.41, 158.55, 163.21, 166.37]:EST.slice(),E=SNS.baked?[21.96, 23.6, 26.46, 28.96, 32.1, 34.44, 37.24, 38.94, 41.38, 43.16, 45.24, 47.26, 49.28, 51.3, 58.22, 62.3, 65.96, 67.18, 69.56, 71.26, 73.7, 75.38, 77.92, 79.68, 81.76, 83.82, 86.28, 88.36, 90.5, 91.8, 94.6, 96.26, 98.74, 100.56, 108.34, 112.44, 116.1, 117.48, 120.08, 122.12, 124.24, 126.04, 128.44, 130.54, 132.62, 134.66, 136.84, 138.84, 142.96, 144.94, 147.02, 149.06, 151.36, 158.46, 162.54, 166.2, 167.89]:null,off=0,synced=!!SNS.baked,wg=-2,els=[],rowsEl=[],lastK=-2,recording=false,civ=0,drag=false,pst=null,lastChip="",MODEL="Xenova/whisper-small",openT=null;
@@ -1904,7 +1906,7 @@ function flushAd(x,W,H){var list=ADQ;ADQ=[];list.slice(-3).forEach(function(a,n)
  x.globalAlpha=al*.95;x.lineWidth=Math.max(1,fs*.07);x.strokeStyle="rgba("+TH.gl+",.95)";x.shadowColor="rgba("+TH.gl+",.9)";x.shadowBlur=fs*.6;x.strokeText(a.tx,0,0);
  x.shadowBlur=0;x.globalAlpha=al*.5;x.fillStyle="#fff";x.fillText(a.tx,0,0);x.restore()})}
 /* ---------- วางเนื้อเพลงตอนส่งออก: ขนาดคงที่ต่อบรรทัด เลื่อนนุ่มๆ ไม่กระตุก ไม่โชว์บรรทัดล่วงหน้า ---------- */
-function shownSet(t){var k=-1;for(var i=0;i<N;i++)if(T[i]<=t)k=i;if(k<0)return[];if((k==N-1&&t>T[k]+5)||(E&&E[k]!=null&&t>E[k]+2.4))return[];return pageIdx(ROLL()?k:LN[k].p).filter(function(j){return T[j]<=t})}
+function shownSet(t){var k=-1;for(var i=0;i<N;i++)if(T[i]<=t)k=i;if(k<0)return[];if((k==N-1&&t>lastHold(k))||(E&&E[k]!=null&&t>E[k]+2.4))return[];return pageIdx(ROLL()?k:LN[k].p).filter(function(j){return T[j]<=t})}
 var LYC={},LYCK="";
 function lineFit(x,j,W,H){var ck=W+"x"+H+"|"+LF.join(",")+"|"+TSZ+"|"+N;if(ck!==LYCK){LYC={};LYCK=ck}if(LYC[j])return LYC[j];
  /* ขนาดเท่าหน้าตัดต่อ: min(6.4vw,4.4vh)×ขนาดที่ตั้ง ทุกบรรทัดเท่ากัน ยาวก็ตัดขึ้นแถวใหม่ (ไม่ย่อ) */
