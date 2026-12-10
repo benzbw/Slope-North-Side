@@ -211,11 +211,12 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
         for j in idx:
             for wi, u in enumerate(fo[j].get("units") or []):
                 for ch in _sk(u[1]): A.append(ch); AW.append((j, wi))
-        hit = {}
+        hit = {}; loc_sc = 0
         if A and B:
             first = {}
             for ia, ib in _salign(A, B).items():
                 first.setdefault(AW[ia], []).append(BT[ib])
+            loc_sc = _salign.score
             for key, v in first.items():
                 tv = min(v)
                 if (a + .4 < tv < b - .4) or (a == 0 and tv < b - .4):
@@ -225,8 +226,8 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
                         continue  # ร้องซ้ำ: บรรทัดนี้เคยได้ยินแล้วที่อื่น
                     cand.setdefault(key, []).append(tv); hit.setdefault(key[0], []).append(tv)
         # ได้ยินแต่จับคู่กับเนื้อช่วงนี้ไม่ได้ (เกินครึ่ง) → ลองเทียบกับเนื้อที่ผ่านไปแล้วทั้งหมด: ถ้าตรงชัด = ท่อนที่ร้องซ้ำ
-        if len(B) >= 15 and p >= 2 and sum(len(v) for v in hit.values()) * 4 < len(B) * .5:
-            sc_loc = getattr(_salign, "score", 0) if A else 0
+        if len(B) >= 15 and p >= 2:
+            sc_loc = loc_sc
             GA = []; GW = []
             for j in range(0, p):
                 for wi, u in enumerate(fo[j].get("units") or []):
@@ -246,7 +247,21 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
     for j, tv in reps:
         if cl and tv - cl[-1]["t1"] < 6: c = cl[-1]; c["t1"] = round(tv, 2); c["a"] = min(c["a"], j); c["b"] = max(c["b"], j); c["n"] += 1
         else: cl.append({"t": round(tv, 2), "t1": round(tv, 2), "a": j, "b": j, "n": 1})
-    cl = [c for c in cl if c["n"] >= 5 and c["b"] - c["a"] >= 1]
+    good = []
+    for c in cl:
+        cnt = {}
+        for j, tv in reps:
+            if c["t"] - .01 <= tv <= c["t1"] + .01: cnt[j] = cnt.get(j, 0) + 1
+        if not cnt: continue
+        mx = max(cnt.values()); ks = sorted(j for j, v in cnt.items() if v >= max(2, .3 * mx))
+        runs = []; 
+        for j in ks:
+            if runs and j - runs[-1][-1] <= 2: runs[-1].append(j)
+            else: runs.append([j])
+        r = max(runs, key=lambda x: sum(cnt[j] for j in x)) if runs else []
+        if len(r) >= 2 and c["n"] >= 5:
+            c["a"], c["b"] = r[0], r[-1]; good.append(c)
+    cl = good
     if cl:
         res["repeats"] = cl
         for c in cl: print("  ได้ยินท่อนซ้ำ: บรรทัด", c["a"] + 1, "-", c["b"] + 1, "ที่", c["t"], "-", c["t1"], "วิ", flush=True)
