@@ -635,7 +635,7 @@ function leadFix(U,T,E,V,C){if(!U||!T)return 0;var n=0,r2=function(v){return Mat
   var L=0;while(j+L<n&&i+L<j&&key[i+L]==key[j+L]&&key[i+L].length>=2)L++;if(L<3)continue;
   var ds=[];for(var m=0;m<L;m++){done[(i+m)+"_"+(j+m)]=1;if(Math.min(cf(i+m),cf(j+m))>=.7)ds.push(sv.T[j+m]-sv.T[i+m])}
   if(ds.length<2)continue;ds.sort(function(a,b){return a-b});var off=ds[ds.length>>1];if(ds.filter(function(d){return Math.abs(d-off)<.15}).length<2)continue;
-  var ca=0,cb=0,nd=0;for(m=0;m<L;m++){ca+=cf(i+m);cb+=cf(j+m);if(Math.abs(sv.T[j+m]-sv.T[i+m]-off)>.35)nd++}if(nd<2)continue;var useA=ca>=cb;/* ใช้รอบที่มั่นใจกว่า ทั้งท่อน (ไม่ผสมรายบรรทัด กันเวลาซ้อนกัน) */
+  var ca=0,cb=0,nd=0;for(m=0;m<L;m++){ca+=cf(i+m);cb+=cf(j+m);if(Math.abs(sv.T[j+m]-sv.T[i+m]-off)>.35)nd++}if(nd<2)continue;if(Math.min(ca,cb)>=.9*L)continue;/* ทั้ง 2 รอบตรวจด้วยมือแล้ว (เวลาจริงอาจต่างกันเล็กน้อย) ไม่ทับ */var useA=ca>=cb;/* ใช้รอบที่มั่นใจกว่า ทั้งท่อน (ไม่ผสมรายบรรทัด กันเวลาซ้อนกัน) */
   for(m=0;m<L;m++){var a=i+m,b=j+m;if(!U[a]||!U[b]||U[a].length!=U[b].length)continue;var src=useA?a:b,dst=useA?b:a,sh=useA?off:-off;
    if(V[dst]||!U[src].some(function(u,q){return Math.abs(u[2]+sh-U[dst][q][2])>.35}))continue;if(dst>0&&U[dst-1]&&U[dst-1].length&&U[dst-1][U[dst-1].length-1][3]>U[src][0][2]+sh+.02)continue;if(dst+1<n&&U[dst+1]&&U[dst+1].length&&key[dst+1]!=key[src+1]&&U[src][U[src].length-1][3]+sh>U[dst+1][0][2]+.02)continue;
    U[dst].forEach(function(u,q){u[2]=Math.round((U[src][q][2]+sh)*100)/100;u[3]=Math.round((U[src][q][3]+sh)*100)/100});
@@ -1227,17 +1227,17 @@ async function csPut(path,bytes){var r=await gh("/git/blobs",{method:"POST",body
 function csFmt(s){return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
 async function csWait(j){var key=await crypto.subtle.importKey("raw",Uint8Array.from(atob(j.k),function(c){return c.charCodeAt(0)}),{name:"AES-GCM"},false,["decrypt"]);
  for(;;){var el=Math.round((Date.now()-j.t)/1000);
-  info("☁ เครื่องฟรีของ GitHub กำลังแยกเสียงร้องและจับเวลาทีละคำ · ผ่านไป "+csFmt(el)+" (ปกติ 6–15 นาที ปิดแอปไว้แล้วกลับมาได้)",Math.min(95,8+el/900*87),false);
+  info("☁ เครื่องฟรีของ GitHub กำลังแยกเสียงร้องและจับเวลาทีละคำ · ผ่านไป "+csFmt(el)+" (ฟังทีละ 10 วิเทียบกับเนื้อ ปกติ 15–40 นาทีแล้วแต่ความยาวเพลง ปิดแอปไว้แล้วกลับมาได้)",Math.min(95,8+el/2400*87),false);
   var r=await gh("/contents/results/"+j.id+".bin?ref=sync-jobs",{headers:{"Accept":"application/vnd.github.raw"}});
   if(r.ok){var u=new Uint8Array(await r.arrayBuffer());if(u[0]!=83||u[2]!=82)throw new Error("ผลจากคลาวด์เสียหาย ลองใหม่");
    var o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(4,16)},key,u.slice(16))));
    try{localStorage.removeItem("bwcloudjob")}catch(e){}
    if(!o.ok)throw new Error("คลาวด์ทำไม่สำเร็จ: "+(o.err||""));return o.result}
-  if(el>3600){try{localStorage.removeItem("bwcloudjob")}catch(e){}throw new Error("นานเกิน 1 ชั่วโมง ลองกดซิงค์ใหม่")}
+  if(el>10800){try{localStorage.removeItem("bwcloudjob")}catch(e){}throw new Error("นานเกิน 3 ชั่วโมง ลองกดซิงค์ใหม่")}
   await csSleep(15000)}}
 async function cloudSync(){var lines=LN.map(function(l){return l.t}),sig=lines.join("\n").length+":"+N,j=null;
  try{j=JSON.parse(localStorage.getItem("bwcloudjob")||"null")}catch(e){}
- if(j&&j.sig==sig&&Date.now()-j.t<3600e3)return await csWait(j);
+ if(j&&j.sig==sig&&Date.now()-j.t<10800e3)return await csWait(j);
  info("เตรียมเพลงเพื่อส่งขึ้นคลาวด์…",3,true);var au=await csAudio();
  info("เข้ารหัสเพลงในเครื่องนี้…",5,true);var s=await csSeal({lines:lines,nsing:nSing(),mime:au.mime},au.bytes);
  var id=(Date.now().toString(36)+Math.random().toString(36).slice(2,8)).replace(/[^a-z0-9]/g,"");
@@ -1245,7 +1245,7 @@ async function cloudSync(){var lines=LN.map(function(l){return l.t}),sig=lines.j
  j={id:id,k:csB64(s.raw),t:Date.now(),sig:sig};try{localStorage.setItem("bwcloudjob",JSON.stringify(j))}catch(e){}
  return await csWait(j)}
 function csUI(){var b=$("cloudbox");if(!b)return;if(!csHost()||LOCAL){b.hidden=true;return}b.hidden=false;
- if(csTok()){b.innerHTML='☁ <b>ซิงค์บนคลาวด์ฟรี พร้อมแล้ว</b> · กดปุ่มด้านบน แอปจะส่งเพลง (เข้ารหัสแล้ว) ให้เครื่องฟรีของ GitHub จับเวลาทีละคำ แม่นแบบบนคอม ราว 6–15 นาที · <button class="lnk" id="cs-off" type="button">ลบรหัสออกจากเครื่องนี้</button>';
+ if(csTok()){b.innerHTML='☁ <b>ซิงค์บนคลาวด์ฟรี พร้อมแล้ว</b> · กดปุ่มด้านบน แอปจะส่งเพลง (เข้ารหัสแล้ว) ให้เครื่องฟรีของ GitHub จับเวลาทีละคำ แม่นแบบบนคอม ราว 15–40 นาที · <button class="lnk" id="cs-off" type="button">ลบรหัสออกจากเครื่องนี้</button>';
   $("cs-off").onclick=function(){try{localStorage.removeItem("sns:ghpat")}catch(e){}csUI();toast("ลบรหัสแล้ว")};return}
  b.innerHTML='<div style="border:1px solid var(--line,#333);border-radius:12px;padding:12px"><b>อยากให้แม่น (80%+) แบบไม่ต้องเปิดคอม?</b><br>ตั้งค่า "ซิงค์บนคลาวด์ฟรี" ครั้งเดียว ใช้เครื่องฟรีของ GitHub · <button class="lnk" id="cs-how" type="button">ตั้งค่า (2 นาที)</button><div id="cs-steps" hidden style="margin-top:10px;line-height:1.7">'+
   '1. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">เปิดหน้าสร้างรหัส GitHub</a> (ล็อกอิน GitHub ของคุณ)<br>2. Token name: <b>sns-sync</b> · Expiration: <b>1 year</b><br>3. Repository access: <b>Only select repositories</b> → เลือก <b>Slope-North-Side</b><br>4. Permissions → Repository permissions → <b>Contents</b>: <b>Read and write</b><br>5. กด Generate token แล้วคัดลอกรหัส มาวางช่องนี้<br>'+
@@ -1290,7 +1290,7 @@ function repOffer(){try{var reps=JSON.parse(localStorage.getItem("bwreps")||"nul
  setTimeout(function(){toast("AI ได้ยินท่อนที่ร้องซ้ำแต่เนื้อเขียนไว้รอบเดียว · ไปที่ขั้นซิงค์ กดแก้ได้ปุ่มเดียว")},2600)}catch(e){}}
 setTimeout(repOffer,1500);try{window.__sns.rep=repPlan}catch(e){}
 
-setTimeout(function(){try{csUI();var pj=JSON.parse(localStorage.getItem("bwcloudjob")||"null");if(pj&&cloudOn()&&Date.now()-pj.t<3600e3&&!LOCAL)autoSync()}catch(e){}},1200);$("quick").onclick=function(){autoSync(true)};
+setTimeout(function(){try{csUI();var pj=JSON.parse(localStorage.getItem("bwcloudjob")||"null");if(pj&&cloudOn()&&Date.now()-pj.t<10800e3&&!LOCAL)autoSync()}catch(e){}},1200);$("quick").onclick=function(){autoSync(true)};
 try{fetch("/api/ping").then(function(r){return r.json()}).then(function(j){if(j&&j.ok){LOCAL=true;try{csUI()}catch(e){}if(j.auth){$("akey").hidden=false;$("akey").value=KEY0}info("เชื่อมต่อเซิร์ฟเวอร์ AI แล้ว"+(j.model?" (โมเดล "+j.model+")":"")+" แม่นกว่าโหมดในเบราว์เซอร์",0)}}).catch(function(){})}catch(e){}
 /* ---------- singers ---------- */
 var sgl=$("sgl"),sgInputs=[];SG.forEach(function(g,i){var r=document.createElement("div");r.className="row";
