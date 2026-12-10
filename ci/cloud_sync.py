@@ -187,7 +187,7 @@ def _salign(A, B):
     return mp
 
 
-def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
+def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5, wv=1):
     """ฟังทีละ 10 วิ ไล่ตามเนื้อไปเรื่อยๆ (ไม่พึ่งเวลา FA): บอกเนื้อบรรทัดที่น่าจะร้องในช่วงนั้นเป็น prompt
     แล้วจับคู่ตัวอักษรที่ได้ยินกับเนื้อ → ได้เวลาจริงทีละคำ ใช้แก้บรรทัดที่ FA วางผิด (วิธีเดียวกับที่แก้มือ)"""
     import statistics
@@ -196,8 +196,12 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
     t = max(0.0, vs - 1.0); p = 0; L = len(fo)
     while t < n - 1.0 and p < L:
         a, b = t, min(n, t + win)
-        idx = list(range(max(0, p - 1), min(L, p + ahead + 1)))
-        prompt = " ".join(lines[j] for j in idx)[:600]
+        if wv >= 2:  # v2: prompt สั้น แต่จับคู่กว้างขึ้น (ตามทันแร็ปเร็ว ไม่หลงตำแหน่ง)
+            idx = list(range(max(0, p - 2), min(L, p + 13)))
+            prompt = " ".join(lines[j] for j in range(max(0, p - 1), min(L, p + 5)))[:600]
+        else:
+            idx = list(range(max(0, p - 1), min(L, p + ahead + 1)))
+            prompt = " ".join(lines[j] for j in idx)[:600]
         segs, info = wm.transcribe(pcm[int(a * 16000):int(b * 16000)], language="th", word_timestamps=True, beam_size=2,
                                    condition_on_previous_text=False, vad_filter=False, initial_prompt=prompt)
         B = []; BT = []
@@ -239,7 +243,7 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
                     for ia, ib in gm.items():
                         if a + .4 < BT[ib] < b - .4: reps.append((GW[ia][0], BT[ib]))
         # เลื่อนตัวชี้: บรรทัดสุดท้ายที่ได้ยินชัด (≥2 คำ) และเริ่มก่อนท้ายช่วง
-        done = [j for j, v in hit.items() if len(v) >= 2 and min(v) < b - 2.5]
+        done = [j for j, hv in hit.items() if len(hv) >= (1 if wv >= 2 else 2) and min(hv) < b - 2.5]
         if done: p = max(p, max(done))
         t += step
     # รวมจุดที่ได้ยินซ้ำเป็นช่วง: {t: เวลาเริ่ม, a..b: บรรทัดที่ร้องซ้ำ} → แอปเสนอเพิ่มเนื้อซ้ำให้
@@ -339,7 +343,7 @@ def run(meta, audio):
         if meta.get("walk", True) and not meta.get("wranges") and not win:
             # ค่าเริ่มต้น: ไล่ฟังทีละ 10 วิพร้อมบอกเนื้อ (วิธีเดียวกับที่แก้มือ) ใช้ large-v3
             wm2 = wm
-            ww = walk(wm2, pcm, lines, fo, res)
+            ww = walk(wm2, pcm, lines, fo, res, wv=int(meta.get("walkv") or 1))
         elif meta.get("wranges"):
             # ฟังเฉพาะช่วงที่ขอ: [[เริ่ม, จบ, "prompt"], ...] ผลแต่ละช่วงติดป้าย r
             for ri, rg in enumerate(meta["wranges"]):

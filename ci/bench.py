@@ -26,6 +26,7 @@ def main():
     _, meta, audio = CS.open_job(CS.keys(), open(f, "rb").read())
     truth = meta.pop("bench"); t0 = time.time()
     if mode == "fa": meta["walk"] = False
+    if mode == "walk2": meta["walkv"] = 2
     try:
         r = score(CS.run(meta, audio), truth); r["ok"] = True
     except Exception as e:
