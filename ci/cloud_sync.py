@@ -269,7 +269,7 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5, wv=1):
     if cl:
         res["repeats"] = cl
         for c in cl: print("  ได้ยินท่อนซ้ำ: บรรทัด", c["a"] + 1, "-", c["b"] + 1, "ที่", c["t"], "-", c["t1"], "วิ", flush=True)
-    nfix = 0; flag = 0
+    nfix = 0; flag = 0; prop = {}; cf0 = list(res["conf"])
     S0 = [q.get("S") for q in fo]
     for j, q in enumerate(fo):
         U = q.get("units") or []
@@ -298,6 +298,15 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5, wv=1):
             elif pv is not None: new.append(got[pv] + .18 * (i - pv))
             else: new.append(got[nx] - .18 * (nx - i))
         diff = statistics.median(abs(new[i] - U[i][2]) for i in range(len(U)) if U[i][2] is not None) if any(u[2] is not None for u in U) else 9
+        d0 = (new[0] - U[0][2]) if U[0][2] is not None else 0.0
+        prop[j] = (new, d0, diff, len(ks) / max(1, len(U)))
+    # ผสม (เลือกจากชุดข้อสอบ 9 เพลงที่แก้มือแล้ว): ใช้เวลาจากการไล่ฟัง เฉพาะบรรทัดที่ FA ไม่มั่นใจ (<0.9)
+    # ได้ยินชัด ≥ครึ่งบรรทัด ต่างจาก FA ไม่เกิน 3 วิ และบรรทัดข้างเคียงขยับไปทางเดียวกัน (กันหลงตำแหน่ง)
+    for j, (new, d0, diff, fr) in prop.items():
+        if not (cf0[j] < .9 and fr >= .5 and abs(d0) <= 3.0): continue
+        nb = [prop[k] for k in (j - 1, j + 1) if k in prop and prop[k][3] >= .5]
+        if not any(abs(x[1] - d0) < 1.0 for x in nb): continue
+        q = fo[j]; U = q["units"]
         for i in range(len(U)):
             U[i][2] = round(new[i], 2); U[i][3] = round(min(new[i + 1] - .02 if i + 1 < len(U) else new[i] + .6, new[i] + .6), 2)
         q["S"] = U[0][2]; q["E"] = round(U[-1][3] + .3, 2)
