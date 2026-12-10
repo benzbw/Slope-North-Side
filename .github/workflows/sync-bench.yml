@@ -31,6 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         id: ${{ fromJson(needs.list.outputs.ids) }}
+        mode: [walk, fa]
     steps:
       - uses: actions/checkout@v4
         with: { ref: sync-jobs, path: jobs, fetch-depth: 1 }
@@ -59,9 +60,9 @@ jobs:
       - run: cp -r code/src/fa code/src/app/fa
       - name: Bench
         env: { SNS_CODE: code }
-        run: SNS_SYNC_KEY="$(cat ~/.sns-key/priv.pem)" python code/ci/bench.py jobs/bench/${{ matrix.id }}.bin ${{ matrix.id }}.json
+        run: SNS_SYNC_KEY="$(cat ~/.sns-key/priv.pem)" python code/ci/bench.py jobs/bench/${{ matrix.id }}.bin ${{ matrix.id }}-${{ matrix.mode }}.json ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
-        with: { name: "bench-${{ matrix.id }}", path: "${{ matrix.id }}.json" }
+        with: { name: "bench-${{ matrix.id }}-${{ matrix.mode }}", path: "${{ matrix.id }}-${{ matrix.mode }}.json" }
   report:
     needs: bench
     if: always()
@@ -77,13 +78,14 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, glob, datetime, subprocess
-          R = sorted((json.load(open(f)) for f in glob.glob("res/*.json")), key=lambda r: r["id"])
+          RA = sorted((json.load(open(f)) for f in glob.glob("res/*.json")), key=lambda r: (r.get("mode","walk"), r["id"]))
+          R = [r for r in RA if r.get("mode","walk") == "walk"]; RF = [r for r in RA if r.get("mode") == "fa"]
           code = subprocess.run(["git", "-C", "code", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
           now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
           ok = [r for r in R if r.get("ok")]
           tot = sum(r["lines"] for r in ok); good = sum(r["lines"] * r["le03"] / 100 for r in ok)
           summ = {"t": now, "code": code, "songs": len(ok), "lines": tot, "le03": round(100 * good / max(1, tot), 1),
-                  "per": {r["id"]: (r["le03"] if r.get("ok") else None) for r in R}}
+                  "per": {r["id"]: (r["le03"] if r.get("ok") else None) for r in R}, "fa": {r["id"]: (r["le03"] if r.get("ok") else None) for r in RF}}
           open("bench/history.jsonl", "a").write(json.dumps(summ) + "\n")
           L = ["# ผลชุดข้อสอบซิงก์", "", f"รอบล่าสุด {now} · โค้ด {code}", "",
                f"**รวม {len(ok)} เพลง {tot} บรรทัด: เริ่มบรรทัดตรงภายใน 0.3 วิ {summ['le03']}%**", "",
@@ -92,6 +94,12 @@ jobs:
           for r in R:
               if not r.get("ok"): L.append(f"| {r['id']} | ผิดพลาด: {r.get('err','')} |||||||| {r.get('secs','')} วิ |"); continue
               L.append(f"| {r['id']} | {r['lines']} | {r['le03']}% | {r['le06']}% | {r['med']} | {r['worst']} | {r['wle03']}% ({r['words']} คำ) | {r['repeats'] or '-'} | {r['secs']} วิ |")
+          okf = [r for r in RF if r.get("ok")]; tf = sum(r["lines"] for r in okf); gf = sum(r["lines"] * r["le03"] / 100 for r in okf)
+          if RF:
+              L += ["", f"**เทียบวิธีเดิม (FA อย่างเดียว): ภายใน 0.3 วิ {round(100*gf/max(1,tf),1)}%**", "", "| เพลง | วิธีใหม่ (walk) | วิธีเดิม (FA) |", "|---|---|---|"]
+              fm = {r["id"]: r for r in okf}
+              for r in R:
+                  f = fm.get(r["id"]); L.append(f"| {r['id']} | {r.get('le03','-')}% | {f['le03'] if f else '-'}% |")
           L += ["", "## ประวัติ (ภายใน 0.3 วิ ทั้งชุด)", ""]
           for l in open("bench/history.jsonl"):
               h = json.loads(l); L.append(f"- {h['t']} · โค้ด {h['code']} · {h['le03']}% ({h['songs']} เพลง)")
