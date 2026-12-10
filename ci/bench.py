@@ -21,14 +21,16 @@ def score(res, truth):
 
 
 def main():
-    f, out = sys.argv[1], sys.argv[2]
+    f, out = sys.argv[1], os.path.abspath(sys.argv[2])
+    mode = sys.argv[3] if len(sys.argv) > 3 else "walk"
     _, meta, audio = CS.open_job(CS.keys(), open(f, "rb").read())
     truth = meta.pop("bench"); t0 = time.time()
+    if mode == "fa": meta["walk"] = False
     try:
         r = score(CS.run(meta, audio), truth); r["ok"] = True
     except Exception as e:
         r = {"ok": False, "err": str(e)[:200]}
-    r["id"] = truth["id"]; r["secs"] = round(time.time() - t0)
+    r["id"] = truth["id"]; r["mode"] = mode; r["secs"] = round(time.time() - t0)
     json.dump(r, open(out, "w")); print(json.dumps(r))
 
 
