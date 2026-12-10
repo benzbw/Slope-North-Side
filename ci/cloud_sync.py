@@ -175,6 +175,7 @@ def _salign(A, B):
             P[i, j] = 0 if v == d else (1 if v == u else (2 if v == l else 3))
             if v > best[0]: best = (v, i, j)
     _, i, j = best; mp = {}
+    _salign.score = int(best[0])
     while i > 0 and j > 0 and S[i, j] > 0:
         p = P[i, j]
         if p == 0:
@@ -197,7 +198,7 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
         a, b = t, min(n, t + win)
         idx = list(range(max(0, p - 1), min(L, p + ahead + 1)))
         prompt = " ".join(lines[j] for j in idx)[:600]
-        segs, info = wm.transcribe(pcm[int(a * 16000):int(b * 16000)], language="th", word_timestamps=True, beam_size=3,
+        segs, info = wm.transcribe(pcm[int(a * 16000):int(b * 16000)], language="th", word_timestamps=True, beam_size=2,
                                    condition_on_previous_text=False, vad_filter=False, initial_prompt=prompt)
         B = []; BT = []
         for sg in segs:
@@ -220,8 +221,22 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
                 if (a + .4 < tv < b - .4) or (a == 0 and tv < b - .4):
                     old = cand.get(key)
                     if old and abs(tv - statistics.median(old)) > 4.0:
-                        reps.append((key[0], tv)); continue  # ร้องซ้ำ: บรรทัดนี้เคยได้ยินแล้วที่อื่น
+                        if key[0] <= p - 1: reps.append((key[0], tv))
+                        continue  # ร้องซ้ำ: บรรทัดนี้เคยได้ยินแล้วที่อื่น
                     cand.setdefault(key, []).append(tv); hit.setdefault(key[0], []).append(tv)
+        # ได้ยินแต่จับคู่กับเนื้อช่วงนี้ไม่ได้ (เกินครึ่ง) → ลองเทียบกับเนื้อที่ผ่านไปแล้วทั้งหมด: ถ้าตรงชัด = ท่อนที่ร้องซ้ำ
+        if len(B) >= 15 and p >= 2 and sum(len(v) for v in hit.values()) * 4 < len(B) * .5:
+            sc_loc = getattr(_salign, "score", 0) if A else 0
+            GA = []; GW = []
+            for j in range(0, p):
+                for wi, u in enumerate(fo[j].get("units") or []):
+                    for ch in _sk(u[1]): GA.append(ch); GW.append((j, wi))
+            if GA:
+                gm = _salign(GA, B); sc_g = _salign.score
+                gl = sorted(set(GW[ia][0] for ia in gm))
+                if sc_g >= max(20, 1.3 * sc_loc) and len(gl) >= 2 and len(gm) >= .35 * len(B):
+                    for ia, ib in gm.items():
+                        if a + .4 < BT[ib] < b - .4: reps.append((GW[ia][0], BT[ib]))
         # เลื่อนตัวชี้: บรรทัดสุดท้ายที่ได้ยินชัด (≥2 คำ) และเริ่มก่อนท้ายช่วง
         done = [j for j, v in hit.items() if len(v) >= 2 and min(v) < b - 2.5]
         if done: p = max(p, max(done))
@@ -231,7 +246,7 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
     for j, tv in reps:
         if cl and tv - cl[-1]["t1"] < 6: c = cl[-1]; c["t1"] = round(tv, 2); c["a"] = min(c["a"], j); c["b"] = max(c["b"], j); c["n"] += 1
         else: cl.append({"t": round(tv, 2), "t1": round(tv, 2), "a": j, "b": j, "n": 1})
-    cl = [c for c in cl if c["n"] >= 4 and c["b"] - c["a"] >= 1]
+    cl = [c for c in cl if c["n"] >= 5 and c["b"] - c["a"] >= 1]
     if cl:
         res["repeats"] = cl
         for c in cl: print("  ได้ยินท่อนซ้ำ: บรรทัด", c["a"] + 1, "-", c["b"] + 1, "ที่", c["t"], "-", c["t1"], "วิ", flush=True)
@@ -303,10 +318,10 @@ def run(meta, audio):
     try:
         from faster_whisper import WhisperModel
         t1 = time.time()
-        wm = WhisperModel(meta.get("wmodel") or ("large-v3-turbo" if meta.get("walk", False) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", True) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         ww = []
         win = float(meta.get("wwin") or 0)
-        if meta.get("walk", False) and not meta.get("wranges") and not win:
+        if meta.get("walk", True) and not meta.get("wranges") and not win:
             # ค่าเริ่มต้น: ไล่ฟังทีละ 10 วิพร้อมบอกเนื้อ (วิธีเดียวกับที่แก้มือ) ใช้ large-v3
             wm2 = wm
             ww = walk(wm2, pcm, lines, fo, res)
