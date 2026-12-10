@@ -809,7 +809,7 @@ function leadFix(U,T,E,V,C){if(!U||!T)return 0;var n=0,r2=function(v){return Mat
   var L=0;while(j+L<n&&i+L<j&&key[i+L]==key[j+L]&&key[i+L].length>=2)L++;if(L<3)continue;
   var ds=[];for(var m=0;m<L;m++){done[(i+m)+"_"+(j+m)]=1;if(Math.min(cf(i+m),cf(j+m))>=.7)ds.push(sv.T[j+m]-sv.T[i+m])}
   if(ds.length<2)continue;ds.sort(function(a,b){return a-b});var off=ds[ds.length>>1];if(ds.filter(function(d){return Math.abs(d-off)<.15}).length<2)continue;
-  var ca=0,cb=0,nd=0;for(m=0;m<L;m++){ca+=cf(i+m);cb+=cf(j+m);if(Math.abs(sv.T[j+m]-sv.T[i+m]-off)>.35)nd++}if(nd<2)continue;var useA=ca>=cb;/* ใช้รอบที่มั่นใจกว่า ทั้งท่อน (ไม่ผสมรายบรรทัด กันเวลาซ้อนกัน) */
+  var ca=0,cb=0,nd=0;for(m=0;m<L;m++){ca+=cf(i+m);cb+=cf(j+m);if(Math.abs(sv.T[j+m]-sv.T[i+m]-off)>.35)nd++}if(nd<2)continue;if(Math.min(ca,cb)>=.9*L)continue;/* ทั้ง 2 รอบตรวจด้วยมือแล้ว (เวลาจริงอาจต่างกันเล็กน้อย) ไม่ทับ */var useA=ca>=cb;/* ใช้รอบที่มั่นใจกว่า ทั้งท่อน (ไม่ผสมรายบรรทัด กันเวลาซ้อนกัน) */
   for(m=0;m<L;m++){var a=i+m,b=j+m;if(!U[a]||!U[b]||U[a].length!=U[b].length)continue;var src=useA?a:b,dst=useA?b:a,sh=useA?off:-off;
    if(V[dst]||!U[src].some(function(u,q){return Math.abs(u[2]+sh-U[dst][q][2])>.35}))continue;if(dst>0&&U[dst-1]&&U[dst-1].length&&U[dst-1][U[dst-1].length-1][3]>U[src][0][2]+sh+.02)continue;if(dst+1<n&&U[dst+1]&&U[dst+1].length&&key[dst+1]!=key[src+1]&&U[src][U[src].length-1][3]+sh>U[dst+1][0][2]+.02)continue;
    U[dst].forEach(function(u,q){u[2]=Math.round((U[src][q][2]+sh)*100)/100;u[3]=Math.round((U[src][q][3]+sh)*100)/100});
@@ -847,6 +847,28 @@ var VSEG=SNS.baked?[[18.13, 116.38, 0], [116.38, 152.38, 1], [152.38, 167.53, 0]
 try{var sv=JSON.parse(localStorage.getItem("bw3s57l"));if(sv&&sv.T&&sv.T.length==N){T=sv.T;E=sv.E||null;synced=!!sv.s;off=sv.o||0;CONF=sv.C||null;VER=sv.V||[];VSEG=sv.Q||null;SYL=sv.Y||null;UT=sv.U||null}}catch(e){}
 /* ผลซิงค์อาจถูกเก็บไว้ในชื่ออื่น (ย้ายโปรเจกต์ระหว่างเว็บ GitHub / คอม / claude.ai): ลองทุกชื่อก่อนจะใช้เวลาประมาณ */
 if(!synced)["bw"+"3","bw3s57l"].some(function(kk){try{var sv2=JSON.parse(localStorage.getItem(kk)||"null");if(sv2&&sv2.s&&sv2.T&&sv2.T.length==N){T=sv2.T;E=sv2.E||null;synced=true;off=sv2.o||0;CONF=sv2.C||null;VER=sv2.V||[];VSEG=sv2.Q||null;SYL=sv2.Y||null;UT=sv2.U||null;return true}}catch(e){}return false});
+/* แก้เนื้อหลังซิงก์ (เพิ่ม/ลบ/แก้บรรทัด) เดิมทำให้ผลซิงก์ทั้งเพลงถูกทิ้งเงียบๆ แล้วกลับไปใช้เวลาประมาณ → เนื้อเพี้ยนทั้งเพลง
+   ตอนนี้: จับคู่บรรทัดเดิมกับบรรทัดใหม่ตามข้อความ เก็บเวลาบรรทัดที่ยังเหมือนเดิมไว้ บรรทัดใหม่ประมาณจากเพื่อนบ้านและติดธง "ควรเช็ก" */
+var REMAP=0;
+if(!synced)["bw"+"3","bw3s57l"].some(function(kk){try{var sv=JSON.parse(localStorage.getItem(kk)||"null");if(!sv||!sv.s||!sv.T||!sv.U||sv.T.length<2||sv.T.length==N)return false;
+ var nm=function(x){return String(x||"").toLowerCase().replace(/[\s§()\[\]{}.,!?"'“”‘’\-–—~…:;]/g,"")};
+ var big=function(x){var o={};for(var q=0;q<x.length-1;q++)o[x.substr(q,2)]=1;return o};
+ var sim=function(a,b){if(a==b)return 1;if(!a||!b)return 0;var A=big(a),B=big(b),n=0,na=0,nb=0,k;for(k in A){na++;if(B[k])n++}for(k in B)nb++;return na+nb?2*n/(na+nb):0};
+ var O=sv.U.map(function(u){return nm((u||[]).map(function(w){return w[1]}).join(""))}),W=LN.map(function(l){return nm(l.t)}),M=O.length,K=W.length;
+ var D=[],P=[],a,b;for(a=0;a<=M;a++){D.push(new Array(K+1).fill(0));P.push(new Array(K+1).fill(0))}
+ for(a=1;a<=M;a++)for(b=1;b<=K;b++){var sm=sim(O[a-1],W[b-1]),d=sm>=.6?D[a-1][b-1]+sm:-1;if(d>=D[a-1][b]&&d>=D[a][b-1]){D[a][b]=d;P[a][b]=0}else if(D[a-1][b]>=D[a][b-1]){D[a][b]=D[a-1][b];P[a][b]=1}else{D[a][b]=D[a][b-1];P[a][b]=2}}
+ var map=new Array(K).fill(-1),same=new Array(K).fill(false);a=M;b=K;while(a>0&&b>0){if(P[a][b]==0){map[b-1]=a-1;same[b-1]=O[a-1]==W[b-1];a--;b--}else if(P[a][b]==1)a--;else b--}
+ var hit=map.filter(function(x){return x>=0}).length;if(hit<Math.max(2,K*.5))return false;
+ var T2=[],E2=[],U2=[],C2=[],oC=sv.C||[];
+ for(b=0;b<K;b++){var m=map[b];if(m>=0){T2.push(sv.T[m]);E2.push(sv.E?sv.E[m]:null);U2.push(same[b]?sv.U[m]:null);C2.push(same[b]?(oC[m]==null?.8:oC[m]):.5)}else{T2.push(null);E2.push(null);U2.push(null);C2.push(.5)}}
+ for(b=0;b<K;b++)if(T2[b]==null){var pv=b-1,nx=b+1;while(nx<K&&T2[nx]==null)nx++;var t0=pv>=0?(E2[pv]!=null?E2[pv]:T2[pv]+2):Math.max(0,(nx<K?T2[nx]:2)-3*(nx-b)),t1=nx<K?T2[nx]:t0+3*(nx-b);for(var q=b;q<nx;q++){T2[q]=t0+(t1-t0)*(q-b+.5)/(nx-b+.5)}}
+ for(b=1;b<K;b++)if(T2[b]<=T2[b-1])T2[b]=T2[b-1]+.2;
+ T=T2;E=E2.some(function(x){return x==null})?null:E2;UT=U2;CONF=C2;VER=[];synced=true;off=sv.o||0;VSEG=sv.Q||null;SYL=sv.Y||null;REMAP=K-hit+map.filter(function(x,i){return x>=0&&!same[i]}).length;
+ try{localStorage.setItem(kk,JSON.stringify({T:T,E:E,s:true,o:off,C:CONF,V:VER,Q:VSEG,Y:SYL,U:UT}))}catch(e){}
+ if(REMAP)FIXED.push(["เนื้อถูกแก้หลังซิงก์: เก็บเวลาเดิมไว้ "+(K-REMAP)+" บรรทัด · บรรทัดที่แก้ "+REMAP+" บรรทัดขึ้นสีเหลืองให้เช็ก","remap"]);return true}catch(e){return false}});
+/* ยังไม่ซิงก์: เวลาประมาณเดิมกระจายเนื้อไว้ 169 วิ ทุกเพลง (เกินความยาวเพลงสั้น) → กระจายตามความยาวเพลงจริง */
+function estFit(){try{if(synced||!a.duration||!isFinite(a.duration))return;var d=a.duration,t0=Math.min(4,d*.05),span=Math.max(5,d*.93-t0),acc=0,sum=0;LN.forEach(function(l){sum+=l.t.length+6});for(var i=0;i<N;i++){T[i]=t0+span*acc/sum;acc+=LN[i].t.length+6}E=null}catch(e){}}
+try{a.addEventListener("loadedmetadata",estFit);if(a.readyState>=1)estFit()}catch(e){}
 fixT();
 function fixT(){for(var i=1;i<N;i++)if(!(T[i]>=T[i-1]+.05))T[i]=Math.round((T[i-1]+.05)*100)/100}
 function save(){fixT();try{localStorage.setItem("bw3s57l",JSON.stringify({T:T,E:E,s:synced,o:off,C:CONF,V:VER,Q:VSEG,Y:SYL,U:UT}))}catch(e){}}
@@ -1332,10 +1354,10 @@ async function fuseSync(res){try{var buf=await getBuf(),ons=res.von&&res.von.len
 async function autoSync(quick){
  var btn=$("auto");btn.disabled=true;$("quick").hidden=true;a.pause();
  try{
-  var res=quick===true?await quickSync():LOCAL?await localSync():cloudOn()?await cloudSync():await browserSync();
+  var res=quick===true?await quickSync():LOCAL?await localSync():cloudOn()?await cloudSync():await browserSync();var REPS0=res&&res.repeats;
   if(res&&res.conf&&quick!==true){info("ปรับเวลาให้เข้ากับจังหวะเสียงจริง...",98);res=await fuseSync(res);if(res.fa)res=faApply(res)}
   if(!res){info("ถอดเสียงแล้วแต่จับคู่กับเนื้อไม่ได้ ลองรัน start.py (แม่นกว่า) หรือเช็กเนื้อเพลงว่าตรงกับเสียง",0);btn.disabled=false;return}
-  T=res.S;E=res.E;CONF=res.conf||null;VER=[];synced=true;try{leadFix(UT,T,E,VER,CONF)}catch(e){}save();if(rowsEl.length)buildList();seek(0);
+  T=res.S;E=res.E;CONF=res.conf||null;VER=[];synced=true;try{leadFix(UT,T,E,VER,CONF)}catch(e){}save();try{var rps=res.repeats||REPS0;if(rps&&rps.length){localStorage.setItem("bwreps",JSON.stringify(rps));setTimeout(repOffer,300)}else localStorage.removeItem("bwreps")}catch(e){}if(rowsEl.length)buildList();seek(0);
   var sec2=res.second;info(sec2?"เสร็จแล้ว · AI 2 ตัวฟังแล้วเห็นตรงกัน "+sec2.agree+" จาก "+sec2.n+" บรรทัด"+(sec2.clash.length?" · ไม่ตรงกัน "+sec2.clash.length+" บรรทัด (ขึ้นสีเหลืองให้เช็ก)":""):"เสร็จแล้ว",100);toast(quick===true?"ซิงค์แบบประมาณเสร็จ ต้องตรวจทีละบรรทัดต่อ":"ซิงค์เสร็จแล้ว ตรวจผลได้เลย");syncView();
  }catch(e){info("ไม่สำเร็จ: "+(e&&e.message?e.message:e),0);$("quick").hidden=false}
  btn.disabled=false}
@@ -1379,17 +1401,17 @@ async function csPut(path,bytes){var r=await gh("/git/blobs",{method:"POST",body
 function csFmt(s){return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
 async function csWait(j){var key=await crypto.subtle.importKey("raw",Uint8Array.from(atob(j.k),function(c){return c.charCodeAt(0)}),{name:"AES-GCM"},false,["decrypt"]);
  for(;;){var el=Math.round((Date.now()-j.t)/1000);
-  info("☁ เครื่องฟรีของ GitHub กำลังแยกเสียงร้องและจับเวลาทีละคำ · ผ่านไป "+csFmt(el)+" (ปกติ 6–15 นาที ปิดแอปไว้แล้วกลับมาได้)",Math.min(95,8+el/900*87),false);
+  info("☁ เครื่องฟรีของ GitHub กำลังแยกเสียงร้องและจับเวลาทีละคำ · ผ่านไป "+csFmt(el)+" (ฟังทีละ 10 วิเทียบกับเนื้อ ปกติ 15–40 นาทีแล้วแต่ความยาวเพลง ปิดแอปไว้แล้วกลับมาได้)",Math.min(95,8+el/2400*87),false);
   var r=await gh("/contents/results/"+j.id+".bin?ref=sync-jobs",{headers:{"Accept":"application/vnd.github.raw"}});
   if(r.ok){var u=new Uint8Array(await r.arrayBuffer());if(u[0]!=83||u[2]!=82)throw new Error("ผลจากคลาวด์เสียหาย ลองใหม่");
    var o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(4,16)},key,u.slice(16))));
    try{localStorage.removeItem("bwcloudjob")}catch(e){}
    if(!o.ok)throw new Error("คลาวด์ทำไม่สำเร็จ: "+(o.err||""));return o.result}
-  if(el>3600){try{localStorage.removeItem("bwcloudjob")}catch(e){}throw new Error("นานเกิน 1 ชั่วโมง ลองกดซิงค์ใหม่")}
+  if(el>10800){try{localStorage.removeItem("bwcloudjob")}catch(e){}throw new Error("นานเกิน 3 ชั่วโมง ลองกดซิงค์ใหม่")}
   await csSleep(15000)}}
 async function cloudSync(){var lines=LN.map(function(l){return l.t}),sig=lines.join("\n").length+":"+N,j=null;
  try{j=JSON.parse(localStorage.getItem("bwcloudjob")||"null")}catch(e){}
- if(j&&j.sig==sig&&Date.now()-j.t<3600e3)return await csWait(j);
+ if(j&&j.sig==sig&&Date.now()-j.t<10800e3)return await csWait(j);
  info("เตรียมเพลงเพื่อส่งขึ้นคลาวด์…",3,true);var au=await csAudio();
  info("เข้ารหัสเพลงในเครื่องนี้…",5,true);var s=await csSeal({lines:lines,nsing:nSing(),mime:au.mime},au.bytes);
  var id=(Date.now().toString(36)+Math.random().toString(36).slice(2,8)).replace(/[^a-z0-9]/g,"");
@@ -1397,7 +1419,7 @@ async function cloudSync(){var lines=LN.map(function(l){return l.t}),sig=lines.j
  j={id:id,k:csB64(s.raw),t:Date.now(),sig:sig};try{localStorage.setItem("bwcloudjob",JSON.stringify(j))}catch(e){}
  return await csWait(j)}
 function csUI(){var b=$("cloudbox");if(!b)return;if(!csHost()||LOCAL){b.hidden=true;return}b.hidden=false;
- if(csTok()){b.innerHTML='☁ <b>ซิงค์บนคลาวด์ฟรี พร้อมแล้ว</b> · กดปุ่มด้านบน แอปจะส่งเพลง (เข้ารหัสแล้ว) ให้เครื่องฟรีของ GitHub จับเวลาทีละคำ แม่นแบบบนคอม ราว 6–15 นาที · <button class="lnk" id="cs-off" type="button">ลบรหัสออกจากเครื่องนี้</button>';
+ if(csTok()){b.innerHTML='☁ <b>ซิงค์บนคลาวด์ฟรี พร้อมแล้ว</b> · กดปุ่มด้านบน แอปจะส่งเพลง (เข้ารหัสแล้ว) ให้เครื่องฟรีของ GitHub จับเวลาทีละคำ แม่นแบบบนคอม ราว 15–40 นาที · <button class="lnk" id="cs-off" type="button">ลบรหัสออกจากเครื่องนี้</button>';
   $("cs-off").onclick=function(){try{localStorage.removeItem("sns:ghpat")}catch(e){}csUI();toast("ลบรหัสแล้ว")};return}
  b.innerHTML='<div style="border:1px solid var(--line,#333);border-radius:12px;padding:12px"><b>อยากให้แม่น (80%+) แบบไม่ต้องเปิดคอม?</b><br>ตั้งค่า "ซิงค์บนคลาวด์ฟรี" ครั้งเดียว ใช้เครื่องฟรีของ GitHub · <button class="lnk" id="cs-how" type="button">ตั้งค่า (2 นาที)</button><div id="cs-steps" hidden style="margin-top:10px;line-height:1.7">'+
   '1. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">เปิดหน้าสร้างรหัส GitHub</a> (ล็อกอิน GitHub ของคุณ)<br>2. Token name: <b>sns-sync</b> · Expiration: <b>1 year</b><br>3. Repository access: <b>Only select repositories</b> → เลือก <b>Slope-North-Side</b><br>4. Permissions → Repository permissions → <b>Contents</b>: <b>Read and write</b><br>5. กด Generate token แล้วคัดลอกรหัส มาวางช่องนี้<br>'+
@@ -1425,8 +1447,24 @@ function twiceFix(r){var raw=r.raw.slice();r.secs.slice().sort(function(a,b){ret
   var host=$("s-result")||$("s-start");host.parentNode.insertBefore(bx,host);$("twicego").onclick=function(){twiceFix(r)};
   setTimeout(function(){toast("เจอท่อนฮุคที่ร้อง 2 รอบแต่เขียนรอบเดียว · ไปที่ขั้นซิงค์ กดแก้ได้ปุ่มเดียว")},2600)}
  try{if(sessionStorage.getItem("bwresync")){sessionStorage.removeItem("bwresync");setTimeout(function(){go(2);autoSync()},900)}}catch(e){}})();
+/* คลาวด์ได้ยิน "ท่อนที่ร้องซ้ำ แต่เนื้อเขียนไว้รอบเดียว" (เช่น ฮุค+เวิร์สวนกลับมา) → เสนอเพิ่มเนื้อซ้ำในตำแหน่งที่ร้องจริง แล้วซิงก์ใหม่ */
+function repSecs(){var raw=RAW.split(/\n\s*\n/),secOf=[];raw.forEach(function(sec,si){sec.split("\n").forEach(function(l){if(l.replace(/^((?:§|@[1-4])[ \t]*)+/,"").trim()&&!/^\s*[\(\[\{][^\)\]\}]{1,30}[\)\]\}]\s*$/.test(l))secOf.push(si)})});return{raw:raw,secOf:secOf}}
+function repPlan(reps){try{var r={raw:RAW.split("\n\n"),secOf:LN.map(function(l){return l.g})};if(r.secOf.some(function(g){return g==null||g>=r.raw.length}))return null;var ins=[];
+ reps.forEach(function(rp){var a=Math.max(0,Math.min(N-1,rp.a)),b=Math.max(a,Math.min(N-1,rp.b)),k=-1;for(var i=0;i<N;i++)if(T[i]<rp.t-.3)k=i;if(k<0)return;
+  var s0=r.secOf[a],s1=r.secOf[b],at=r.secOf[k];if(at<s1)return;ins.push({at:at,s0:s0,s1:s1,t:rp.t})});
+ return ins.length?{raw:r.raw,ins:ins}:null}catch(e){return null}}
+function repFix(pl){var raw=pl.raw.slice();pl.ins.slice().sort(function(x,y){return y.at-x.at}).forEach(function(q){var cp=raw.slice(q.s0,q.s1+1).map(function(x){return x.replace(/\s+$/,"")});Array.prototype.splice.apply(raw,[q.at+1,0].concat(cp))});
+ try{["bw"+"3","bw3s57l"].forEach(function(k){var v=localStorage.getItem(k);if(v){localStorage.setItem(k+"bak",v);localStorage.removeItem(k)}});
+  localStorage.setItem("bwraw",raw.join("\n\n"));localStorage.removeItem("bwreps");sessionStorage.setItem("bwresync","1")}catch(e){}location.reload()}
+function repOffer(){try{var reps=JSON.parse(localStorage.getItem("bwreps")||"null");if(!reps||!reps.length||!synced||$("repbox"))return;var pl=repPlan(reps);if(!pl){localStorage.removeItem("bwreps");return}
+ var bx=document.createElement("div");bx.id="repbox";bx.style.cssText="margin:10px 0;padding:12px;border-radius:12px;background:rgba(255,190,60,.12);border:1px solid rgba(255,190,60,.45);font-size:14px;line-height:1.5";
+ var d=pl.ins.map(function(q){var f=String(pl.raw[q.s0]||"").split("\n").filter(function(x){return x.trim()})[0]||"";f=f.replace(/^[§@0-9 ]+/,"");return "• \""+(f.length>28?f.slice(0,28)+"…":f)+"\" ร้องอีกรอบที่ "+fmt(q.t)}).join("<br>");
+ bx.innerHTML='<b>⚠ AI ได้ยินท่อนที่ร้องซ้ำ แต่เนื้อเขียนไว้รอบเดียว</b><br>'+d+'<br><span class="mut">ช่วงนั้นเลยไม่มีเนื้อให้ขึ้น หรือเนื้อถัดไปขึ้นก่อนเวลา</span><div style="height:8px"></div><button class="cta" id="repgo">แก้ให้เลย: เพิ่มเนื้อซ้ำตรงนั้นแล้วซิงก์ใหม่</button><div style="height:6px"></div><button class="lnk" id="repno">ไม่ใช่ ปิดข้อความนี้</button>';
+ var host=$("s-result")||$("s-start");host.parentNode.insertBefore(bx,host);$("repgo").onclick=function(){repFix(pl)};$("repno").onclick=function(){try{localStorage.removeItem("bwreps")}catch(e){}bx.remove()};
+ setTimeout(function(){toast("AI ได้ยินท่อนที่ร้องซ้ำแต่เนื้อเขียนไว้รอบเดียว · ไปที่ขั้นซิงค์ กดแก้ได้ปุ่มเดียว")},2600)}catch(e){}}
+setTimeout(repOffer,1500);try{window.__sns.rep=repPlan}catch(e){}
 
-setTimeout(function(){try{csUI();var pj=JSON.parse(localStorage.getItem("bwcloudjob")||"null");if(pj&&cloudOn()&&Date.now()-pj.t<3600e3&&!LOCAL)autoSync()}catch(e){}},1200);$("quick").onclick=function(){autoSync(true)};
+setTimeout(function(){try{csUI();var pj=JSON.parse(localStorage.getItem("bwcloudjob")||"null");if(pj&&cloudOn()&&Date.now()-pj.t<10800e3&&!LOCAL)autoSync()}catch(e){}},1200);$("quick").onclick=function(){autoSync(true)};
 try{fetch("/api/ping").then(function(r){return r.json()}).then(function(j){if(j&&j.ok){LOCAL=true;try{csUI()}catch(e){}if(j.auth){$("akey").hidden=false;$("akey").value=KEY0}info("เชื่อมต่อเซิร์ฟเวอร์ AI แล้ว"+(j.model?" (โมเดล "+j.model+")":"")+" แม่นกว่าโหมดในเบราว์เซอร์",0)}}).catch(function(){})}catch(e){}
 /* ---------- singers ---------- */
 var sgl=$("sgl"),sgInputs=[];SG.forEach(function(g,i){var r=document.createElement("div");r.className="row";
@@ -2230,6 +2268,8 @@ function drawSketch(x,W,H,t){if(!SKETCH_ON||SKSTY=="off"||(MV.on&&Object.keys(MV
    prev=[px,py];pen=prev;if(L>=rem2&&i)break}rem2-=S.segs[si]})});
  if(pen&&draw<1){x.fillStyle=sty=="neon"?"#fff":"rgba(255,250,240,1)";x.shadowColor="rgba("+TH.gl+",1)";x.shadowBlur=M*.03;x.beginPath();x.arc(pen[0],pen[1],Math.max(2,M*.007),0,7);x.fill()}
  x.restore();skDust(x,W,H,t,Math.max(0,fade)*.5);return true}
+/* ใช้ตรวจอัตโนมัติ (ชุดทดสอบ/วิดีโอเช็ค) */
+window.__sns={st:function(){return{T:T,E:E,N:N,synced:synced,C:CONF,FIXED:FIXED,REMAP:REMAP,U:UT,LN:LN.map(function(l){return l.t})}},df:function(c,W,H,t){var px=c.getContext("2d");if(!c.__fit){for(var j=0;j<N;j++)try{lineFit(px,j,W,H)}catch(e){}c.__fit=1}drawFrame(c,W,H,t)}};
 function drawFrame(c,W,H,t){
  var x=c.getContext("2d"),k=-1,i,gi=-1,ts=a.currentTime;
  for(i=0;i<N;i++)if(T[i]<=t)k=i;
