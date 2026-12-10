@@ -264,7 +264,13 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5, wv=1):
             else: runs.append([j])
         r = max(runs, key=lambda x: sum(cnt[j] for j in x)) if runs else []
         if len(r) >= 2 and c["n"] >= 5:
-            c["a"], c["b"] = r[0], r[-1]; good.append(c)
+            c["a"], c["b"] = r[0], r[-1]
+            # เนื้อมีท่อนนี้เขียนซ้ำไว้แล้วข้างหลัง → ไม่ใช่ "ขาดเนื้อ" (กันเสนอเพิ่มซ้ำซ้อน)
+            nk = lambda x: "".join(_sk(x))
+            ks_ = [nk(lines[j]) for j in range(c["a"], c["b"] + 1)]
+            later = set(nk(lines[j]) for j in range(c["b"] + 1, len(lines)))
+            if sum(1 for k in ks_ if k in later) * 2 >= len(ks_): continue
+            good.append(c)
     cl = good
     if cl:
         res["repeats"] = cl
@@ -347,10 +353,10 @@ def run(meta, audio):
     try:
         from faster_whisper import WhisperModel
         t1 = time.time()
-        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", False) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", True) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         ww = []
         win = float(meta.get("wwin") or 0)
-        if meta.get("walk", False) and not meta.get("wranges") and not win:
+        if meta.get("walk", True) and not meta.get("wranges") and not win:
             # ค่าเริ่มต้น: ไล่ฟังทีละ 10 วิพร้อมบอกเนื้อ (วิธีเดียวกับที่แก้มือ) ใช้ large-v3
             wm2 = wm
             res["S_fa"] = list(res["S"]); res["conf_fa"] = list(res["conf"])
