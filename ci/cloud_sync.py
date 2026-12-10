@@ -190,7 +190,7 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
     """ฟังทีละ 10 วิ ไล่ตามเนื้อไปเรื่อยๆ (ไม่พึ่งเวลา FA): บอกเนื้อบรรทัดที่น่าจะร้องในช่วงนั้นเป็น prompt
     แล้วจับคู่ตัวอักษรที่ได้ยินกับเนื้อ → ได้เวลาจริงทีละคำ ใช้แก้บรรทัดที่ FA วางผิด (วิธีเดียวกับที่แก้มือ)"""
     import statistics
-    n = len(pcm) / 16000.0; ww = []; cand = {}
+    n = len(pcm) / 16000.0; ww = []; cand = {}; reps = []
     vs = res.get("vs") or 0.0
     t = max(0.0, vs - 1.0); p = 0; L = len(fo)
     while t < n - 1.0 and p < L:
@@ -218,11 +218,23 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
             for key, v in first.items():
                 tv = min(v)
                 if (a + .4 < tv < b - .4) or (a == 0 and tv < b - .4):
+                    old = cand.get(key)
+                    if old and abs(tv - statistics.median(old)) > 4.0:
+                        reps.append((key[0], tv)); continue  # ร้องซ้ำ: บรรทัดนี้เคยได้ยินแล้วที่อื่น
                     cand.setdefault(key, []).append(tv); hit.setdefault(key[0], []).append(tv)
         # เลื่อนตัวชี้: บรรทัดสุดท้ายที่ได้ยินชัด (≥2 คำ) และเริ่มก่อนท้ายช่วง
         done = [j for j, v in hit.items() if len(v) >= 2 and min(v) < b - 2.5]
         if done: p = max(p, max(done))
         t += step
+    # รวมจุดที่ได้ยินซ้ำเป็นช่วง: {t: เวลาเริ่ม, a..b: บรรทัดที่ร้องซ้ำ} → แอปเสนอเพิ่มเนื้อซ้ำให้
+    reps.sort(key=lambda x: x[1]); cl = []
+    for j, tv in reps:
+        if cl and tv - cl[-1]["t1"] < 6: c = cl[-1]; c["t1"] = round(tv, 2); c["a"] = min(c["a"], j); c["b"] = max(c["b"], j); c["n"] += 1
+        else: cl.append({"t": round(tv, 2), "t1": round(tv, 2), "a": j, "b": j, "n": 1})
+    cl = [c for c in cl if c["n"] >= 4 and c["b"] - c["a"] >= 1]
+    if cl:
+        res["repeats"] = cl
+        for c in cl: print("  ได้ยินท่อนซ้ำ: บรรทัด", c["a"] + 1, "-", c["b"] + 1, "ที่", c["t"], "-", c["t1"], "วิ", flush=True)
     nfix = 0; flag = 0
     S0 = [q.get("S") for q in fo]
     for j, q in enumerate(fo):
@@ -291,7 +303,7 @@ def run(meta, audio):
     try:
         from faster_whisper import WhisperModel
         t1 = time.time()
-        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", False) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+        wm = WhisperModel(meta.get("wmodel") or ("large-v3-turbo" if meta.get("walk", False) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         ww = []
         win = float(meta.get("wwin") or 0)
         if meta.get("walk", False) and not meta.get("wranges") and not win:
