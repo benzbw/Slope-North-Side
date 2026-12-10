@@ -161,6 +161,109 @@ def refine(wm, pcm, lines, fo, res, win=12.0, step=10.0, wins=None):
     print("  Whisper ตรวจซ้ำ แก้", nfix, "บรรทัด", flush=True)
     return ww
 
+def _salign(A, B):
+    """local alignment (Smith-Waterman): lyric chars A vs whisper chars B -> {iA: iB}; allows partial overlap"""
+    import numpy as np
+    n, m = len(A), len(B); G = -1
+    S = np.zeros((n + 1, m + 1), dtype=np.int32); P = np.zeros((n + 1, m + 1), dtype=np.int8)
+    best = (0, 0, 0)
+    for i in range(1, n + 1):
+        a = A[i - 1]
+        for j in range(1, m + 1):
+            d = S[i - 1, j - 1] + _sim(a, B[j - 1]); u = S[i - 1, j] + G; l = S[i, j - 1] + G
+            v = max(0, d, u, l); S[i, j] = v
+            P[i, j] = 0 if v == d else (1 if v == u else (2 if v == l else 3))
+            if v > best[0]: best = (v, i, j)
+    _, i, j = best; mp = {}
+    while i > 0 and j > 0 and S[i, j] > 0:
+        p = P[i, j]
+        if p == 0:
+            if _sim(A[i - 1], B[j - 1]) > 0: mp[i - 1] = j - 1
+            i -= 1; j -= 1
+        elif p == 1: i -= 1
+        elif p == 2: j -= 1
+        else: break
+    return mp
+
+
+def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5):
+    """ฟังทีละ 10 วิ ไล่ตามเนื้อไปเรื่อยๆ (ไม่พึ่งเวลา FA): บอกเนื้อบรรทัดที่น่าจะร้องในช่วงนั้นเป็น prompt
+    แล้วจับคู่ตัวอักษรที่ได้ยินกับเนื้อ → ได้เวลาจริงทีละคำ ใช้แก้บรรทัดที่ FA วางผิด (วิธีเดียวกับที่แก้มือ)"""
+    import statistics
+    n = len(pcm) / 16000.0; ww = []; cand = {}
+    vs = res.get("vs") or 0.0
+    t = max(0.0, vs - 1.0); p = 0; L = len(fo)
+    while t < n - 1.0 and p < L:
+        a, b = t, min(n, t + win)
+        idx = list(range(max(0, p - 1), min(L, p + ahead + 1)))
+        prompt = " ".join(lines[j] for j in idx)[:600]
+        segs, info = wm.transcribe(pcm[int(a * 16000):int(b * 16000)], language="th", word_timestamps=True, beam_size=3,
+                                   condition_on_previous_text=False, vad_filter=False, initial_prompt=prompt)
+        B = []; BT = []
+        for sg in segs:
+            for w in sg.words:
+                ws_, we_ = w.start + a, w.end + a
+                ww.append([w.word, round(ws_, 2), round(we_, 2), round(w.probability, 2)])
+                cs = _sk(w.word)
+                for k, ch in enumerate(cs): B.append(ch); BT.append(ws_ + (we_ - ws_) * k / max(1, len(cs)))
+        A = []; AW = []
+        for j in idx:
+            for wi, u in enumerate(fo[j].get("units") or []):
+                for ch in _sk(u[1]): A.append(ch); AW.append((j, wi))
+        hit = {}
+        if A and B:
+            first = {}
+            for ia, ib in _salign(A, B).items():
+                first.setdefault(AW[ia], []).append(BT[ib])
+            for key, v in first.items():
+                tv = min(v)
+                if (a + .4 < tv < b - .4) or (a == 0 and tv < b - .4):
+                    cand.setdefault(key, []).append(tv); hit.setdefault(key[0], []).append(tv)
+        # เลื่อนตัวชี้: บรรทัดสุดท้ายที่ได้ยินชัด (≥2 คำ) และเริ่มก่อนท้ายช่วง
+        done = [j for j, v in hit.items() if len(v) >= 2 and min(v) < b - 2.5]
+        if done: p = max(p, max(done))
+        t += step
+    nfix = 0; flag = 0
+    S0 = [q.get("S") for q in fo]
+    for j, q in enumerate(fo):
+        U = q.get("units") or []
+        if not U: continue
+        got = {i: statistics.median(cand[(j, i)]) for i in range(len(U)) if (j, i) in cand}
+        ks = sorted(got)
+        # ตัดคำที่เวลาย้อน/กระโดด (จับคู่ผิด) ทิ้ง: เก็บลำดับเพิ่มขึ้นที่ยาวที่สุด
+        best = []
+        for k in ks:
+            cands = [seq for seq in best if got[seq[-1]] < got[k] and got[k] - got[seq[-1]] < 3.0]
+            nb = (max(cands, key=len) if cands else []) + [k]
+            best.append(nb)
+        keep = max(best, key=len) if best else []
+        got = {k: got[k] for k in keep}; ks = keep
+        need = max(2, int(.5 * len(U) + .5)) if len(U) > 2 else len(U)
+        if len(ks) < need:
+            if S0[j] is not None and res["conf"][j] >= .75 and len(U) >= 4: res["conf"][j] = .5; flag += 1
+            continue
+        if any(got[ks[i + 1]] - got[ks[i]] > 3.0 for i in range(len(ks) - 1)): continue
+        new = []
+        for i in range(len(U)):
+            if i in got: new.append(got[i]); continue
+            pv = max([k for k in ks if k < i], default=None); nx = min([k for k in ks if k > i], default=None)
+            if pv is not None and nx is not None: new.append(got[pv] + (got[nx] - got[pv]) * (i - pv) / (nx - pv))
+            elif pv is not None: new.append(got[pv] + .18 * (i - pv))
+            else: new.append(got[nx] - .18 * (nx - i))
+        diff = statistics.median(abs(new[i] - U[i][2]) for i in range(len(U)) if U[i][2] is not None) if any(u[2] is not None for u in U) else 9
+        for i in range(len(U)):
+            U[i][2] = round(new[i], 2); U[i][3] = round(min(new[i + 1] - .02 if i + 1 < len(U) else new[i] + .6, new[i] + .6), 2)
+        q["S"] = U[0][2]; q["E"] = round(U[-1][3] + .3, 2)
+        res["S"][j] = q["S"]; res["E"][j] = q["E"]; res["conf"][j] = max(res["conf"][j], .9)
+        if diff >= .2: nfix += 1
+    for i in range(1, len(res["S"])):
+        if res["S"][i] <= res["S"][i - 1]: res["S"][i] = round(res["S"][i - 1] + .05, 2)
+    for i in range(len(res["S"]) - 1):
+        if res["E"][i] > res["S"][i + 1] - .03: res["E"][i] = round(res["S"][i + 1] - .03, 2)
+    res["walked"] = nfix; res["wflag"] = flag
+    print("  ไล่ฟังทีละ 10 วิ: แก้", nfix, "บรรทัด · ยังไม่แน่ใจ", flag, "บรรทัด", flush=True)
+    return ww
+
 def run(meta, audio):
     import numpy as np
     import start as S
@@ -188,10 +291,14 @@ def run(meta, audio):
     try:
         from faster_whisper import WhisperModel
         t1 = time.time()
-        wm = WhisperModel(meta.get("wmodel") or "medium", device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", False) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         ww = []
         win = float(meta.get("wwin") or 0)
-        if meta.get("wranges"):
+        if meta.get("walk", False) and not meta.get("wranges") and not win:
+            # ค่าเริ่มต้น: ไล่ฟังทีละ 10 วิพร้อมบอกเนื้อ (วิธีเดียวกับที่แก้มือ) ใช้ large-v3
+            wm2 = wm
+            ww = walk(wm2, pcm, lines, fo, res)
+        elif meta.get("wranges"):
             # ฟังเฉพาะช่วงที่ขอ: [[เริ่ม, จบ, "prompt"], ...] ผลแต่ละช่วงติดป้าย r
             for ri, rg in enumerate(meta["wranges"]):
                 a = int(rg[0] * 16000); b = int(rg[1] * 16000)
