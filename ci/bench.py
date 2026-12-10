@@ -17,7 +17,10 @@ def score(res, truth):
     return {"lines": n, "med": round(statistics.median(e), 3) if e else None, "le03": pct(e, .3), "le06": pct(e, .6),
             "worst": round(max(e), 2) if e else None, "bad": [i + 1 for i in range(n) if e[i] > 1.0],
             "words": len(we), "wmed": round(statistics.median(we), 3) if we else None, "wle03": pct(we, .3),
-            "repeats": [[r["a"] + 1, r["b"] + 1, r["t"]] for r in res.get("repeats", [])]}
+            "repeats": [[r["a"] + 1, r["b"] + 1, r["t"]] for r in res.get("repeats", [])],
+            "e_walk": [round(S[i] - T[i], 2) for i in range(n)],
+            "e_fa": [round(res["S_fa"][i] - T[i], 2) for i in range(n)] if res.get("S_fa") else None,
+            "conf_fa": res.get("conf_fa"), "wfrac": res.get("wfrac")}
 
 
 def main():
@@ -27,6 +30,7 @@ def main():
     truth = meta.pop("bench"); t0 = time.time()
     if mode == "fa": meta["walk"] = False
     if mode == "walk2": meta["walkv"] = 2
+    if mode.startswith("walk"): meta["walk"] = True
     try:
         r = score(CS.run(meta, audio), truth); r["ok"] = True
     except Exception as e:

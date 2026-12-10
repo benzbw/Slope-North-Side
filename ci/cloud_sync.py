@@ -284,6 +284,7 @@ def walk(wm, pcm, lines, fo, res, win=10.0, step=8.0, ahead=5, wv=1):
             best.append(nb)
         keep = max(best, key=len) if best else []
         got = {k: got[k] for k in keep}; ks = keep
+        res.setdefault("wfrac", [0] * len(fo))[j] = round(len(ks) / max(1, len(U)), 2)
         need = max(2, int(.5 * len(U) + .5)) if len(U) > 2 else len(U)
         if len(ks) < need:
             if S0[j] is not None and res["conf"][j] >= .75 and len(U) >= 4: res["conf"][j] = .5; flag += 1
@@ -337,12 +338,13 @@ def run(meta, audio):
     try:
         from faster_whisper import WhisperModel
         t1 = time.time()
-        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", True) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+        wm = WhisperModel(meta.get("wmodel") or ("large-v3" if meta.get("walk", False) and not meta.get("wranges") and not meta.get("wwin") else "medium"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         ww = []
         win = float(meta.get("wwin") or 0)
-        if meta.get("walk", True) and not meta.get("wranges") and not win:
+        if meta.get("walk", False) and not meta.get("wranges") and not win:
             # ค่าเริ่มต้น: ไล่ฟังทีละ 10 วิพร้อมบอกเนื้อ (วิธีเดียวกับที่แก้มือ) ใช้ large-v3
             wm2 = wm
+            res["S_fa"] = list(res["S"]); res["conf_fa"] = list(res["conf"])
             ww = walk(wm2, pcm, lines, fo, res, wv=int(meta.get("walkv") or 1))
         elif meta.get("wranges"):
             # ฟังเฉพาะช่วงที่ขอ: [[เริ่ม, จบ, "prompt"], ...] ผลแต่ละช่วงติดป้าย r
