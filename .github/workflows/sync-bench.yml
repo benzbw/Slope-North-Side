@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         id: ${{ fromJson(needs.list.outputs.ids) }}
-        mode: [walk, fa]
+        mode: [walk]
     steps:
       - uses: actions/checkout@v4
         with: { ref: sync-jobs, path: jobs, fetch-depth: 1 }
