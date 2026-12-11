@@ -36,6 +36,7 @@ body.rec #stage{padding-bottom:8vh}
 @keyframes rgbj{0%,88%{text-shadow:2px 0 rgba(0,255,255,.5),-2px 0 rgba(255,0,60,.8),0 0 38px rgba(var(--gl),.85)}91%{text-shadow:-7px 0 rgba(0,255,255,.85),7px 0 rgba(255,0,60,.9),0 0 38px rgba(var(--gl),.85)}95%{text-shadow:4px 0 rgba(0,255,255,.7),-4px 0 rgba(255,0,60,.9),0 0 38px rgba(var(--gl),.85)}}
 .g.h .l.on{animation:glitchIn .5s linear forwards}
 .l.on.past{opacity:.38!important;transition:opacity .5s}
+#stage .g{transition:opacity .8s ease,translate .8s ease}#stage.tail .g{opacity:.38;translate:0 -18vh}
 body.roll .l.on.past{opacity:.62!important}
 .kw{display:inline-block;color:#fff;text-shadow:0 0 16px var(--hot),0 0 2px #000}
 .l.on .kw{animation:kw .65s cubic-bezier(.2,.9,.3,1) both}
@@ -665,7 +666,11 @@ function ROLL(){return PAGE>=2}
 function pageIdx(gi){if(gi<0||gi==null)return[];if(ROLL()){var lo=gi;while(lo>0&&LN[lo-1].g==LN[gi].g&&gi-lo<PAGE-1&&!(E&&E[lo-1]!=null&&T[lo]-E[lo-1]>2.4))lo--;/* บรรทัดก่อนหน้าที่หายไปแล้ว (เว้นนานเกิน 2.4 วิ) ไม่ดึงกลับมาโผล่แว็บ */var r=[];for(var q=lo;q<=gi;q++)r.push(q);return r}var o=[];for(var i=0;i<LN.length;i++)if(LN[i].p==gi)o.push(i);return o}
 /* บรรทัดสุดท้าย: เดิมซ่อนหลังขึ้น 5 วิ ทำให้คำท้ายที่ร้องช้า (เช่น fucking hell) ไม่โผล่ → อยู่ถึงคำสุดท้าย+1.2 วิ */
 function lastHold(k){var h=T[k]+5;try{var ps=wordsOf(k);for(var q=ps.length-1;q>=0;q--){if(ps[q].ad)continue;var wt=wordT(k,ps[q]);if(wt!=null&&isFinite(wt)){h=Math.max(h,wt+1.6)}break}}catch(e){}if(E&&E[k]!=null)h=Math.min(Math.max(h,T[k]+5),Math.max(E[k]+2.4,T[k]+5));return h}
-function pickGi(k,t){var nx=k+1,c=-1;if(nx<N&&T[nx]-t<.12)c=nx;else if(k>=0&&!(k==N-1&&t>lastHold(k))&&!(E&&t>E[k]+2.4))c=k;if(c<0)return -1;return ROLL()?c:LN[c].p}
+/* ท่อนจบ: เดิมบรรทัดหายทันทีเมื่อร้องจบ (ช่วงเว้นยาว/ท้ายเพลง) → ค้างไว้จางๆ ขยับขึ้นด้านบน
+   ช่วงเว้นระหว่างท่อน: จางค้างได้ 8 วิ · บรรทัดสุดท้าย: จางค้างจนขึ้นฉากจบ */
+function hideAt(k){return k==N-1?lastHold(k):(E&&E[k]!=null?E[k]+2.4:1e9)}
+function tailSt(k,t){if(k<0)return 2;var nx=k+1;if(nx<N&&T[nx]-t<.12)return 0;var h=hideAt(k);if(t<=h)return 0;if(k==N-1)return 1;return t>h+8?2:1}
+function pickGi(k,t){var nx=k+1,c=-1;if(nx<N&&T[nx]-t<.12)c=nx;else if(k>=0&&tailSt(k,t)<2)c=k;if(c<0)return -1;return ROLL()?c:LN[c].p}
 function paginate(){try{document.body.classList.toggle("roll",ROLL())}catch(e){}var pid=-1,pg=-1,cnt=0;LN.forEach(function(l){if(l.g!==pg||(PAGE>0&&cnt>=PAGE)){pid++;cnt=0;pg=l.g}l.p=pid;cnt++})}paginate();
 var N=LN.length,EST=[],sum=0,acc=0;LN.forEach(function(l){sum+=l.t.length+6});LN.forEach(function(l){EST.push(18.5+150.5*acc/sum);acc+=l.t.length+6});
 var T=EST.slice(),E=null,off=0,synced=false,wg=-2,els=[],rowsEl=[],lastK=-2,recording=false,civ=0,drag=false,pst=null,lastChip="",MODEL="Xenova/whisper-small",openT=null;
@@ -953,6 +958,7 @@ function frame0(){beat();var pn0=performance.now();
  var t=tm(),k=-1,i,gi=-1;for(i=0;i<N;i++)if(T[i]<=t)k=i;
  gi=pickGi(k,t);
  if(gi!==wg)build(gi);
+ try{var stg=$("stage"),tlv=tailSt(k,t)==1;if(stg.classList.contains("tail")!==tlv)stg.classList.toggle("tail",tlv)}catch(e){}
  els.forEach(function(e){var j=+e.dataset.i,on=T[j]<=t,c="l"+(on?" on v"+(j%4)+(j<k?" past":""):"");if(e.className!==c){var was=e.className.indexOf(" on")>-1;e.className=c;if(on&&!was&&!a.paused&&Math.abs(t-T[j])<.8)fx(j)}
   if(on){var ws=wordsOf(j),ch=e.children,q,st0=[];for(q=0;q<ch.length;q++)st0.push(wordT(j,ws[q]));for(q=0;q<ch.length;q++){var wc=ch[q].className,w0=wc.replace(" on","").replace(" now",""),nx=q+1<ch.length?st0[q+1]:(E&&E[j]!=null?E[j]:lineEnd(j)),w1=t>=st0[q]?w0+" on"+(t<nx?" now":""):w0;if(w1!==wc)ch[q].className=w1}}});
  (function(){var mc=$("mvc");if(MV.on){var w0=innerWidth,h0=innerHeight;if(mc.width!==w0||mc.height!==h0){mc.width=w0;mc.height=h0}if(!drawMV(mc.getContext("2d"),w0,h0,t,k))mc.getContext("2d").clearRect(0,0,w0,h0);mc._on=true}else{var w1=innerWidth,h1=innerHeight,am=ambMode()!="off"&&!LITE;if(am){if(mc.width!==w1||mc.height!==h1){mc.width=w1;mc.height=h1}var cx3=mc.getContext("2d");cx3.clearRect(0,0,w1,h1);drawAmb(cx3,w1,h1,t);mc._on=true}else if(mc._on){mc.getContext("2d").clearRect(0,0,mc.width,mc.height);mc._on=false}}})();
@@ -1770,7 +1776,7 @@ function flushAd(x,W,H){var list=ADQ;ADQ=[];list.slice(-3).forEach(function(a,n)
  x.globalAlpha=al*.95;x.lineWidth=Math.max(1,fs*.07);x.strokeStyle="rgba("+TH.gl+",.95)";x.shadowColor="rgba("+TH.gl+",.9)";x.shadowBlur=fs*.6;x.strokeText(a.tx,0,0);
  x.shadowBlur=0;x.globalAlpha=al*.5;x.fillStyle="#fff";x.fillText(a.tx,0,0);x.restore()})}
 /* ---------- วางเนื้อเพลงตอนส่งออก: ขนาดคงที่ต่อบรรทัด เลื่อนนุ่มๆ ไม่กระตุก ไม่โชว์บรรทัดล่วงหน้า ---------- */
-function shownSet(t){var k=-1;for(var i=0;i<N;i++)if(T[i]<=t)k=i;if(k<0)return[];if((k==N-1&&t>lastHold(k))||(E&&E[k]!=null&&t>E[k]+2.4))return[];return pageIdx(ROLL()?k:LN[k].p).filter(function(j){return T[j]<=t})}
+function shownSet(t){var k=-1;for(var i=0;i<N;i++)if(T[i]<=t)k=i;if(k<0)return[];if(tailSt(k,t)>=2)return[];return pageIdx(ROLL()?k:LN[k].p).filter(function(j){return T[j]<=t})}
 var LYC={},LYCK="";
 function lineFit(x,j,W,H){var ck=W+"x"+H+"|"+LF.join(",")+"|"+TSZ+"|"+N;if(ck!==LYCK){LYC={};LYCK=ck}if(LYC[j])return LYC[j];
  /* ขนาดเท่าหน้าตัดต่อ: min(6.4vw,4.4vh)×ขนาดที่ตั้ง ทุกบรรทัดเท่ากัน ยาวก็ตัดขึ้นแถวใหม่ (ไม่ย่อ) */
@@ -2108,7 +2114,7 @@ function drawFrame(c,W,H,t){
  if(typeof drawMV=="function")drawMV(x,W,H,t,k);
  if(!(MV.on&&Object.keys(MV.urls||{}).length))drawAmb(x,W,H,t);
  var vg=x.createRadialGradient(W/2,H/2,Math.min(W,H)*.2,W/2,H/2,M*.75);vg.addColorStop(0,"rgba(0,0,0,.4)");vg.addColorStop(1,"rgba(0,0,0,.88)");x.fillStyle=vg;x.fillRect(0,0,W,H);
- var ea=ENDC.on?t-endStart()+.4:-1;if(gi>=0&&ea<.6){if(ea>0){x.save();x.globalAlpha=1-ea/.6}drawGroup(x,W,H,t,k,gi);if(ea>0)x.restore()}
+ var ea=ENDC.on?t-endStart()+.4:-1;if(gi>=0&&ea<.6){var tl=tailSt(k,t)==1?Math.min(1,(t-hideAt(k))/.8):0;x.save();if(ea>0)x.globalAlpha=1-ea/.6;if(tl>0){x.globalAlpha*=1-.62*tl;x.translate(0,-H*.18*tl)}drawGroup(x,W,H,t,k,gi);x.restore()}
  if(k>=0)drawBigFx(x,W,H,t,k);
  try{drawInter(x,W,H,t)}catch(e){}
  lfxDraw(x,W,H,t);drawSketch(x,W,H,t);
