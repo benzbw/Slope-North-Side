@@ -409,6 +409,14 @@ body.colp #stage .g.h .w.now{color:var(--acc2,#ffd27a);transition:color .22s eas
    <button class="cta alt" id="mv-pack" style="min-height:44px;font-size:13.5px;margin-top:6px">แพ็กส่งช่างตัดต่อ (.zip): เนื้อ SRT/LRC · shot list · มาร์กเกอร์ · บีต · ภาพฉาก · ปก</button>
    <p class="mut" id="mv-st" style="font-size:12.5px"></p>
    <div class="stg" id="mv-grid"></div>
+   <div class="h" style="margin-top:18px;font-size:15px">วางแผนภาพ & คัต MV (ไกด์ CapCut)</div>
+   <p class="mut" style="font-size:12.5px">คิดจากเนื้อเพลงที่ซิงค์แล้ว: อารมณ์แต่ละท่อน · โลเคชัน มุมกล้อง สีหน้า ไม่ซ้ำกันติดๆ · ความยาวคัตตามบีต (จุดกระชาก/ตัดชนบีต) · ตำแหน่งข้อความลอยและข้อความแฝงในฉาก · prompt ภาพ+วิดีโอทีละช็อต กดคัดลอกไปใช้ใน Gemini / Kling / Runway ได้เลย</p>
+   <div class="chips" id="mvp-sty"></div>
+   <div class="chips" id="mvp-ar" style="margin-top:4px"><button data-a="9:16">แนวตั้ง 9:16<small>Reels / TikTok</small></button><button data-a="16:9">แนวนอน 16:9<small>YouTube</small></button></div>
+   <div class="row" style="margin-top:6px"><input class="inp" id="mvp-ch" maxlength="160" placeholder="หน้าตาตัวละคร (อังกฤษ) เช่น young Thai rapper, curly black hair, red-navy varsity jacket, silver chain"></div>
+   <button class="cta" id="mvp-go" style="margin-top:8px">✦ วางแผน MV จากเนื้อเพลง</button>
+   <p class="mut" id="mvp-st" style="font-size:12.5px"></p>
+   <div id="mvp-out"></div>
    <div class="h" style="margin-top:18px;font-size:15px">ปกเพลง</div>
    <button class="cta alt" id="cv-open" style="min-height:44px;font-size:14px">ทำปกเพลง (3000×3000 สำหรับลงแพลตฟอร์ม)</button>
    <div class="h" style="margin-top:18px;font-size:15px">ฉากจบเพลง</div>
@@ -2913,6 +2921,112 @@ async function pkCanvas(){var st=$("pk-st"),b=$("pk-canvas");if(typeof MediaReco
  dlBlob(vb,"spotify-canvas-"+safeName(CV.title)+(/mp4/.test(type)?".mp4":".webm"));st.textContent="Spotify Canvas เสร็จ: "+LEN.toFixed(1)+" วิ วนต่อกันพอดี"+(BEAT?" ("+Math.round(BEAT.bpm)+" BPM)":"")+" · อัปโหลดใน Spotify for Artists › เพลง › Canvas"+(/mp4/.test(type)?"":" (ไฟล์เป็น .webm ต้องแปลงเป็น MP4 ก่อน)");b.disabled=false}
 
 /* ---------- แพ็กส่งช่างตัดต่อ ---------- */
+/* ===== MV Visual & Cut Planner: วางแผนภาพ + คัต + ข้อความ + prompt ต่อช็อต จากเนื้อเพลงที่ซิงค์แล้ว (ไม่ตัดต่อในตัว ใช้เป็นไกด์ CapCut) ===== */
+var MVP_ST={
+ spider:{n:"3D Spider-Verse Comic Diss",th:"การ์ตูน 3 มิติแบบคอมมิก แดงเข้ม น้ำเงินเข้ม ทองอำพันหม่น หน้ากวน ไม่ยิ้ม",
+  base:"3D animated comic-book style like a stylized CG feature film, cel-shaded 3D with hand-drawn ink outlines, Ben-Day halftone dots, chromatic offset print misregistration, frame-rate stutter on 12s, deep crimson red, dark navy blue and muted amber gold palette, moody rim light",
+  face:["deadpan unimpressed stare, no smile","disgusted side-eye, lip curled","cringing 'ew' face, nose scrunched","smug half-lidded look, chin up","bored mocking glance","annoyed squint, head tilted"],
+  act:["glances away over shoulder then snaps back to camera right on the line","leans into the lens and points two fingers","slow head turn with exaggerated comic motion lines","shrugs with palms up, unbothered","waves the camera off dismissively","adjusts chain while staring down the lens"],
+  loc:["rain-soaked city alley with comic speed lines","rooftop water tower under a crimson sky","neon-lit corner store with graffiti wall","subway platform with flickering lights","parking garage with red pillars","fire escape above a navy-blue street","bus stop at night with glowing ad panel","basketball court behind chain-link fence"],
+  cam:["low-angle hero shot, 18mm wide","extreme close-up on eyes, 85mm","dutch tilt medium shot","over-the-shoulder from a hater's POV","whip-pan into medium close-up","top-down crash zoom","tracking shot walking toward camera"],
+  tr:["smash cut on the downbeat","comic panel wipe","glitch frame-skip cut","ink splash transition"],
+  box:"comic caption box (cream paper, black ink border, slight tilt)",dieg:["street sign","phone screen","graffiti wall","neon shop sign","bus stop ad panel"],
+  vid:"stylized 3D comic animation at 12 fps stepped motion, comic motion lines and halftone shading on movement"},
+ hknoir:{n:"Vintage Hong Kong Noir",th:"หนังฮ่องกงยุค 90 ไฟนีออนเขียวแดง ฟิล์มเกรน สโลว์โมชันสเต็ป",
+  base:"1990s Hong Kong neo-noir film still, shot on 35mm Kodak Vision film, neon green and red signage glow, step-printed motion blur, smoky haze, wet streets, high grain, Wong Kar-wai inspired color",
+  face:["cold detached stare through cigarette-less smoke haze","melancholic look away","hard stare, jaw tight","faint contemptuous smirk","eyes half-closed, unbothered"],
+  act:["walks through crowd in step-printed slow motion","leans on a payphone, turns to camera on the line","stands under a flickering neon sign","stares from inside a mahjong parlor doorway","rides in a taxi back seat, city lights streaking"],
+  loc:["narrow neon alley with hanging signs","old cha chaan teng diner booth","night market under tarp lights","taxi back seat with neon reflections","rooftop with tangled antennas","stairwell with green fluorescent light","payphone booth in the rain"],
+  cam:["handheld medium shot, 35mm","step-printed slow motion wide","close-up through rain-streaked glass","reflection shot in a mirror","long lens compression shot, 135mm"],
+  tr:["step-print smear cut","neon flicker cut","hard cut to black frame"],
+  box:"vertical subtitle-style caption (yellow serif, 90s HK film subtitle)",dieg:["neon shop sign","taxi meter screen","diner menu board","pager screen","poster on wall"],
+  vid:"step-printed slow motion with streaky motion blur, handheld film camera feel"},
+ vhs:{n:"Raw VHS Underground Cypher",th:"เทป VHS ยุค 90 ไซเฟอร์ใต้ดิน เกรนหนัก ไฟแฟลชกล้อง",
+  base:"raw 1990s VHS camcorder footage, underground rap cypher, harsh on-camera light, tracking lines, chroma bleed, interlaced scanlines, timestamp overlay look, crushed blacks, warm faded colors",
+  face:["hyped aggressive stare into the lens","head nod with eyes closed","mean mug, no smile","laughing at the opp mid-bar"],
+  act:["raps inches from the lens, fish-eye distortion","crew bouncing behind him","passes the mic with a nod","steps out of the circle, turns back on the line","points at the camera on the punchline"],
+  loc:["basement cypher circle with bare bulb","graffiti tunnel","corner store at 2am","back of a van","abandoned warehouse with oil drums","dorm room with posters"],
+  cam:["fish-eye lens close-up, handheld","shaky handheld wide","camcorder zoom punch-in","low angle from the floor","circling camera around the cypher"],
+  tr:["VHS tracking glitch cut","zoom punch cut","rewind scrub cut"],
+  box:"VHS on-screen text (white mono font with drop shadow)",dieg:["camcorder viewfinder text","handwritten cardboard sign","tagged wall","old TV screen"],
+  vid:"handheld VHS camcorder footage, shaky, tracking noise and chroma bleed"},
+ halftone:{n:"High-Contrast Halftone Pop",th:"ป๊อปอาร์ตจุดสกรีนคอนทราสต์จัด สีสด ตัดภาพคม",
+  base:"high-contrast pop-art screenprint, bold halftone dots, flat saturated red, yellow and cyan on black, thick black outlines, Lichtenstein-inspired, graphic poster composition",
+  face:["intense deadpan stare","shouting mid-bar, mouth wide","sly side-eye","cool unimpressed look"],
+  act:["freeze-frame pose on the downbeat","hand reaching toward the lens","turns profile then back to camera on the line","pops collar, chin up"],
+  loc:["flat halftone backdrop with starburst","split-screen comic panels","giant typography wall","checkerboard floor stage"],
+  cam:["centered symmetrical medium shot","extreme close-up, flat lighting","graphic side profile","pull-back reveal wide"],
+  tr:["hard color-flash cut","panel slide cut","freeze-frame stutter"],
+  box:"pop-art speech bubble (white, thick black outline)",dieg:["billboard text","printed poster","starburst sign","phone screen"],
+  vid:"graphic pop-art animation with freeze frames and halftone texture"},
+ rooftop:{n:"Midnight Rooftop Lone Outlaw",th:"คนเดียวบนดาดฟ้าเที่ยงคืน เมืองกว้าง ลมแรง แสงเย็น",
+  base:"cinematic midnight rooftop, lone figure, vast city skyline bokeh, cold blue moonlight with sodium-orange city glow, light rain and wind, anamorphic lens flares, moody film grade",
+  face:["lonely stare over the city","quiet confident gaze to the lens","jaw set, eyes narrowed in the wind","tired but unbroken look"],
+  act:["stands at the ledge, coat moving in the wind","sits on the AC unit, turns to camera on the line","walks the rooftop edge slowly","looks up at the sky then down at the lens"],
+  loc:["rooftop ledge above a glowing city","water tower silhouette","helipad with puddles","rooftop with blinking antenna lights","stairwell door rooftop exit"],
+  cam:["drone pull-back wide","silhouette wide against skyline","slow push-in close-up, 50mm","low angle from the rooftop floor","orbit shot 180 degrees"],
+  tr:["slow cross dissolve","lightning flash cut","drone whoosh cut"],
+  box:"thin white cinematic lower-third text",dieg:["rooftop billboard","phone screen","city building LED sign","spray-painted rooftop wall"],
+  vid:"cinematic slow camera motion, wind and rain, anamorphic flares"}
+};
+var MVP_MOOD={diss:/มึง|กู|ไอ้|เห่า|ปาก|ด่า|เว้น|อู้|เกรียน|ปลอม|fake|opp|hater|snake|เยอะ|วิจารณ์|อิจฉา|ขี้/i,flex:/เงิน|รวย|ทอง|เพชร|ท็อป|ดัง|money|drip|ice|rich|ขิง|ชิล/i,sad:/เศร้า|เหงา|เจ็บ|น้ำตา|คิดถึง|หาย|ลืม|ทิ้ง|alone|pain|cry/i,hustle:/สู้|ฝัน|ทำงาน|ขึ้น|ไต่|ไม่ยอม|grind|hustle|dream|work/i,home:/เหนือ|บ้าน|ดอย|เจียงใหม่|north|home|แม่|พ่อ/i};
+var MVP={sty:"spider",ar:"9:16",plan:null};try{var _mp=JSON.parse(localStorage.getItem("bwmvp")||"{}");if(_mp.sty)MVP.sty=_mp.sty;if(_mp.ar)MVP.ar=_mp.ar;if(_mp.ch)MVP.ch=_mp.ch}catch(e){}
+function mvpSave(){try{localStorage.setItem("bwmvp",JSON.stringify({sty:MVP.sty,ar:MVP.ar,ch:MVP.ch||""}))}catch(e){}}
+function mvpMood(txt){var best="street",bs=0;for(var k in MVP_MOOD){var m=txt.match(new RegExp(MVP_MOOD[k].source,"gi"));if(m&&m.length>bs){bs=m.length;best=k}}return best}
+function mvpPick(arr,seed,avoid){for(var j=0;j<arr.length;j++){var v=arr[(seed+j)%arr.length];if(avoid.indexOf(v)<0)return v}return arr[seed%arr.length]}
+async function mvpBuild(){var S=MVP_ST[MVP.sty],D=dur();try{await beatGrid()}catch(e){}var B=BEAT,P=B?B.p:60/90,bar=4*P,db0=B?B.t0+off+B.bo*P:0;
+ /* sections = groups */var secs=[],i;for(i=0;i<N;i++){var g=LN[i].g;if(!secs.length||secs[secs.length-1].g!=g)secs.push({g:g,li:[],h:LN[i].h});secs[secs.length-1].li.push(i)}
+ var seen={};secs.forEach(function(s,ix){s.t0=ix==0?0:T[s.li[0]];s.txt=s.li.map(function(k){return mainTxt(k)}).join(" ");var key=s.txt.replace(/\s/g,"").slice(0,40);s.rep=!!seen[key];seen[key]=1;s.hook=s.h||s.rep});
+ secs.forEach(function(s,ix){s.t1=ix+1<secs.length?secs[ix+1].t0:D;var words=s.txt.split(/\s+/).length,dens=words/Math.max(1,s.t1-s.t0);s.mood=mvpMood(s.txt);s.energy=Math.max(1,Math.min(5,Math.round(1+dens*1.4+(s.hook?1:0)+(s.mood=="diss"?1:0))));s.name=s.hook?"ฮุก":(ix==0&&T[s.li[0]]>4?"อินโทร+ท่อน":"ท่อน "+(ix+1))});
+ var snap=function(t){if(!B)return t;var k=Math.round((t-db0)/P);return db0+k*P},shots=[],prevLoc=[],prevCam=[],prevFace=[],prevAct=[],float=0,side=0,seed=7;
+ secs.forEach(function(s,si){s.ts=si==0?0:snap(s.t0)});secs.forEach(function(s,si){s.te=si+1<secs.length?secs[si+1].ts:D});
+ secs.forEach(function(s,si){var loc=mvpPick(S.loc,si*3+seed,prevLoc.slice(-2));prevLoc.push(loc);
+  var len=s.energy>=4?bar:(s.energy>=3?bar*2:bar*(si==0?4:2));if(s.hook)len=bar;var t=s.ts,end=s.te,j=0;if(si==0&&T[0]>2){shots.push({t0:0,t1:Math.max(.5,snap(T[0])),sec:s,loc:loc,intro:true,cut:"เปิดจากดำ (fade in) · ช็อตเปิดฉาก",line:"",txt:"none"});t=Math.max(.5,snap(T[0]))}
+  while(t<end-.3){var t1=Math.min(end,t+len);if(end-t1<len*.5)t1=end;
+   var k=lineAtT(t+.05);if(k<0)k=s.li[0];var line=k>=0?mainTxt(k):"",punch=/[!?]|มึง|กู|เว้น/.test(line)||(s.mood=="diss"&&j%2==1);
+   if(punch&&s.energy>=3&&t1-t>bar*.9){var mid=snap(t+(t1-t)/2);if(mid>t+1.2&&mid<t1-1.2){shots.push(mk(t,mid,true));t=mid;j++;continue}}
+   shots.push(mk(t,t1,punch));t=t1;j++}
+  function mk(a0,a1,pu){var k=lineAtT(a0+.05),ln=k>=0&&k>=s.li[0]&&k<=s.li[s.li.length-1]?mainTxt(k):"",cam=mvpPick(S.cam,shots.length*2+si,prevCam.slice(-1)),face=mvpPick(S.face,shots.length+si*5,prevFace.slice(-1)),act=pu?S.act[0]:mvpPick(S.act,shots.length*3+1,prevAct.slice(-1));prevCam.push(cam);prevFace.push(face);prevAct.push(act);
+   var short=ln.split(/\s+/).length<=4&&ln.length<=24,txtT=!ln?"none":(short||s.hook?"diegetic":"float");if(txtT=="float"){float++;if(float>2){txtT="diegetic";float=0}}else float=0;
+   side=1-side;var surf=S.dieg[(shots.length+si)%S.dieg.length],cut=Math.abs(a0-s.ts)<.05?(si==0?"เปิดจากดำ":(s.hook?"กระชากฉาก (smash cut) + แฟลช":S.tr[si%S.tr.length])):(pu?"ตัดชนบีต (hard cut) ตรงคำเด็ด":"ตัดตรงหัวห้อง");
+   return{t0:a0,t1:a1,sec:s,loc:loc,cam:cam,face:face,act:act,line:ln,punch:pu,txt:txtT,surf:surf,side:side,cut:cut}}});
+ shots.forEach(function(sh,ix){sh.i=ix+1;sh.d=sh.t1-sh.t0;sh.kind=sh.d<=bar*1.05?"ช็อตสั้น":(sh.d<=bar*2.1?"ช็อตกลาง":"ช็อตยาว");
+  var v=MVP.ar=="9:16",subj=sh.side?"ขวา":"ซ้าย",tx=sh.side?(v?.08:.06):(v?.52:.56);
+  if(sh.txt=="float")sh.pos={where:"กล่องลอยฝั่ง"+(sh.side?"ซ้าย":"ขวา")+" (คนอยู่"+subj+")",x:Math.round(tx*100),y:v?(sh.i%2?22:58):(sh.i%2?12:62),w:v?40:38};
+  else if(sh.txt=="diegetic")sh.pos={where:"ข้อความแฝงบน"+({"street sign":"ป้ายถนน","phone screen":"หน้าจอมือถือ","graffiti wall":"ผนังกราฟฟิตี้","neon shop sign":"ป้ายนีออนร้าน","bus stop ad panel":"ป้ายโฆษณาป้ายรถเมล์","taxi meter screen":"จอแท็กซี่","diner menu board":"ป้ายเมนูร้าน","pager screen":"จอเพจเจอร์","poster on wall":"โปสเตอร์บนผนัง","camcorder viewfinder text":"ตัวหนังสือในจอกล้อง","handwritten cardboard sign":"ป้ายกระดาษเขียนมือ","tagged wall":"ผนังพ่นสี","old TV screen":"จอทีวีเก่า","billboard text":"บิลบอร์ด","printed poster":"โปสเตอร์","starburst sign":"ป้ายระเบิด","rooftop billboard":"บิลบอร์ดบนดาดฟ้า","city building LED sign":"ป้ายไฟ LED ตึก","spray-painted rooftop wall":"ผนังดาดฟ้าพ่นสี"}[sh.surf]||sh.surf)+" ฝั่ง"+(sh.side?"ซ้าย":"ขวา"),x:Math.round(tx*100),y:v?(sh.i%2?30:16):(sh.i%2?20:14),w:v?42:34};
+  var ch=(MVP.ch||"the same young Thai rapper with curly black hair, red and navy varsity jacket, silver chain").trim(),arTxt=MVP.ar=="9:16"?"vertical 9:16":"widescreen 16:9";
+  var sign=sh.txt=="diegetic"&&sh.line?", a "+sh.surf+" in the scene with blank space for text (text added later)":"";
+  sh.img=[S.base,ch,sh.intro?"establishing shot, no character close-up":sh.face,sh.intro?"":sh.act.replace(/ on the line| right on the line/,""),"location: "+sh.loc,sh.cam||"wide establishing shot","subject placed on the "+(sh.side?"right":"left")+" third, negative space on the "+(sh.side?"left":"right")+" for text"+sign,arTxt,"consistent character design across shots, no watermark, no logos"].filter(Boolean).join(", ");
+  sh.vid=["Image-to-video, "+Math.max(2,Math.min(10,Math.round(sh.d)))+" seconds",S.vid,sh.intro?"slow establishing camera move":"character "+sh.act,sh.punch?"timing: he looks away, then snaps his head back to camera exactly at "+(sh.d/2).toFixed(1)+"s and delivers the line":"lip-sync rapping, mouth moving naturally",(sh.cam||"").indexOf("whip")>=0?"fast whip pan in":"subtle push-in","keep face and outfit identical to the reference image",arTxt].join(", ")});
+ MVP.plan={secs:secs,shots:shots,bar:bar,bpm:B?Math.round(B.bpm):0};return MVP.plan}
+function mvpFmt(t){var m=Math.floor(t/60),s=t-m*60;return m+":"+(s<10?"0":"")+s.toFixed(2)}
+function mvpCopy(t,el){try{navigator.clipboard.writeText(t);if(el){var o=el.textContent;el.textContent="คัดลอกแล้ว ✓";setTimeout(function(){el.textContent=o},1500)}}catch(e){toast("คัดลอกไม่ได้ ลองกดค้างที่ข้อความ")}}
+function mvpRender(){var P=MVP.plan,box=$("mvp-out");if(!P){box.innerHTML="";return}var S=MVP_ST[MVP.sty],esc=function(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")},D=dur(),col={diss:"#e0304a",flex:"#d9a641",sad:"#4d7cff",hustle:"#ff8a3d",home:"#3ddc84",street:"#9aa3ad"};
+ var h='<p class="mut" style="font-size:12.5px;margin:6px 0">'+esc(S.n)+' · '+P.shots.length+' ช็อต · '+(P.bpm?P.bpm+" BPM · ห้องละ "+P.bar.toFixed(2)+" วิ":"ยังไม่ได้หาจังหวะ (เวลาเป็นค่าประมาณ)")+'</p>';
+ h+='<div style="display:flex;height:22px;border-radius:6px;overflow:hidden;margin:4px 0 2px">'+P.shots.map(function(s){return'<div title="ช็อต '+s.i+'" style="flex:'+s.d.toFixed(2)+';background:'+(col[s.sec.mood]||"#888")+';opacity:'+(.45+s.sec.energy*.11)+';border-right:1px solid #000"></div>'}).join("")+'</div>';
+ h+='<p class="mut" style="font-size:11.5px;margin:0 0 8px">สีตามอารมณ์: <b style="color:#e0304a">ดิส</b> · <b style="color:#d9a641">โชว์ของ</b> · <b style="color:#4d7cff">เศร้า</b> · <b style="color:#ff8a3d">สู้</b> · <b style="color:#3ddc84">บ้าน/เหนือ</b> · <b style="color:#9aa3ad">สายถนน</b> · สีเข้ม = พลังสูง</p>';
+ h+='<div class="two"><button class="cta alt" id="mvp-ci">คัดลอก prompt ภาพทั้งหมด</button><button class="cta alt" id="mvp-cv">คัดลอก prompt วิดีโอทั้งหมด</button></div><button class="cta alt" id="mvp-csv" style="min-height:40px;font-size:13px;margin-top:6px">ดาวน์โหลดไกด์ตัด CapCut (.csv) + แพลน (.txt)</button>';
+ var lastSec=null;P.shots.forEach(function(s){if(s.sec!==lastSec){lastSec=s.sec;h+='<div class="h" style="font-size:13.5px;margin:14px 0 4px">'+esc(s.sec.name)+' · '+mvpFmt(s.sec.t0)+' · อารมณ์ '+({diss:"ดิส/กวน",flex:"โชว์ของ",sad:"เศร้า",hustle:"สู้",home:"บ้าน/เหนือ",street:"สายถนน"}[s.sec.mood])+' · พลัง '+"●".repeat(s.sec.energy)+"○".repeat(5-s.sec.energy)+'</div>'}
+  h+='<div class="card" style="padding:10px;margin:6px 0;border-left:3px solid '+(col[s.sec.mood]||"#888")+'"><div style="font-size:13px"><b>ช็อต '+s.i+'</b> '+mvpFmt(s.t0)+'–'+mvpFmt(s.t1)+' ('+s.d.toFixed(1)+' วิ · '+s.kind+')<br><span class="mut">ตัด: '+esc(s.cut)+'</span></div>'+
+  (s.line?'<div style="font-size:13px;margin:4px 0">🎤 '+esc(s.line)+'</div>':'')+
+  '<div class="mut" style="font-size:12px">📍 '+esc(s.loc)+'<br>🎥 '+esc(s.cam||"establishing")+'<br>😒 '+esc(s.face||"-")+' · '+esc(s.act||"")+'</div>'+
+  (s.pos?'<div style="font-size:12px;margin:4px 0">🅣 '+esc(s.pos.where)+' · x '+s.pos.x+'% y '+s.pos.y+'% กว้าง '+s.pos.w+'%</div>':'')+
+  '<div class="two" style="margin-top:6px"><button class="cta alt" style="min-height:36px;font-size:12.5px" data-cp="i'+s.i+'">📷 คัดลอก prompt ภาพ</button><button class="cta alt" style="min-height:36px;font-size:12.5px" data-cp="v'+s.i+'">🎬 คัดลอก prompt วิดีโอ</button></div></div>'});
+ box.innerHTML=h;
+ box.querySelectorAll("[data-cp]").forEach(function(b){b.onclick=function(){var id=b.getAttribute("data-cp"),s=P.shots[+id.slice(1)-1];mvpCopy(id[0]=="i"?s.img:s.vid,b)}});
+ $("mvp-ci").onclick=function(){mvpCopy(P.shots.map(function(s){return"Shot "+s.i+" ("+mvpFmt(s.t0)+"–"+mvpFmt(s.t1)+")\n"+s.img}).join("\n\n"),this)};
+ $("mvp-cv").onclick=function(){mvpCopy(P.shots.map(function(s){return"Shot "+s.i+" ("+s.d.toFixed(1)+"s)\n"+s.vid}).join("\n\n"),this)};
+ $("mvp-csv").onclick=function(){var q=function(v){return'"'+String(v==null?"":v).replace(/"/g,'""')+'"'},rows=[["ช็อต","เริ่ม","จบ","ยาว(วิ)","ชนิด","ท่อน","อารมณ์","พลัง","การตัด","เนื้อ","ข้อความแบบ","ตำแหน่งข้อความ","x%","y%","กว้าง%","โลเคชัน","มุมกล้อง","สีหน้า","ท่าทาง"].map(q).join(",")];
+  P.shots.forEach(function(s){rows.push([s.i,mvpFmt(s.t0),mvpFmt(s.t1),s.d.toFixed(2),s.kind,s.sec.name,s.sec.mood,s.sec.energy,s.cut,s.line,s.txt=="float"?"กล่องลอย":s.txt=="diegetic"?"แฝงในฉาก":"-",s.pos?s.pos.where:"",s.pos?s.pos.x:"",s.pos?s.pos.y:"",s.pos?s.pos.w:"",s.loc,s.cam,s.face,s.act].map(q).join(","))});
+  var ti=safeName((typeof ENDC!="undefined"&&ENDC.title)||"song");dlBlob(new Blob(["﻿"+rows.join("\r\n")],{type:"text/csv"}),"mv-cut-guide-"+ti+".csv");
+  setTimeout(function(){dlBlob(new Blob([P.shots.map(function(s){return"ช็อต "+s.i+" | "+mvpFmt(s.t0)+"–"+mvpFmt(s.t1)+" | "+s.cut+"\nเนื้อ: "+s.line+"\nข้อความ: "+(s.pos?s.pos.where:"-")+"\n\nPROMPT ภาพ:\n"+s.img+"\n\nPROMPT วิดีโอ:\n"+s.vid+"\n\n------------------------------"}).join("\n\n")],{type:"text/plain"}),"mv-prompts-"+ti+".txt")},400)}}
+function mvpUI(){try{var se=$("mvp-sty");se.innerHTML=Object.keys(MVP_ST).map(function(k){return'<button data-k="'+k+'">'+MVP_ST[k].n+'<small>'+MVP_ST[k].th+'</small></button>'}).join("");
+ var mark=function(){se.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-k")==MVP.sty)});$("mvp-ar").querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-a")==MVP.ar)})};
+ se.querySelectorAll("button").forEach(function(b){b.onclick=function(){MVP.sty=b.getAttribute("data-k");mvpSave();mark();if(MVP.plan)mvpGo()}});
+ $("mvp-ar").querySelectorAll("button").forEach(function(b){b.onclick=function(){MVP.ar=b.getAttribute("data-a");mvpSave();mark();if(MVP.plan)mvpGo()}});
+ $("mvp-ch").value=MVP.ch||"";$("mvp-ch").onchange=function(){MVP.ch=this.value;mvpSave()};$("mvp-go").onclick=mvpGo;mark()}catch(e){}}
+async function mvpGo(){var st=$("mvp-st");if(!N){st.textContent="ใส่เนื้อเพลงก่อน";return}st.textContent=synced?"กำลังวางแผน...":"ยังไม่ได้ซิงค์เนื้อ: เวลาเป็นค่าประมาณ ซิงค์ก่อนจะแม่นกว่า";try{await mvpBuild();mvpRender();if(synced)st.textContent=""}catch(e){st.textContent="วางแผนไม่สำเร็จ: "+(e.message||e)}}
+setTimeout(mvpUI,1700);
 async function mvPack(){var st=$("mv-st"),b=$("mv-pack");b.disabled=true;st.textContent="กำลังเตรียมแพ็กส่งช่างตัดต่อ...";try{await beatGrid();MVPL=null;var PL=mvPlan(),D=dur(),ti=(ENDC.title||CV.title||"song"),files=[],i;
  var srt=[],lrc=["[ti:"+ti+"]","[ar:"+(ENDC.artist||CV.artist||"")+"]","[by:Slope North Side]"];
  for(i=0;i<N;i++){var s0=T[i]-off,e0=(E&&E[i]!=null?E[i]:(i+1<N?T[i+1]-.05:T[i]+3))-off;if(i+1<N)e0=Math.min(e0,T[i+1]-off-.02);var txt=mainTxt(i)||LN[i].t;srt.push((i+1)+"\r\n"+srtT(s0)+" --> "+srtT(Math.max(s0+.3,e0))+"\r\n"+txt+"\r\n");var mm=Math.floor(Math.max(0,s0)/60),ss=(Math.max(0,s0)%60).toFixed(2).padStart(5,"0");lrc.push("["+String(mm).padStart(2,"0")+":"+ss+"]"+txt)}
