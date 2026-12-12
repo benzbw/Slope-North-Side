@@ -27,7 +27,7 @@ def tune(v,sr,pcs,strength,speed_ms):
     newm=midi+strength*sm;nf=librosa.midi_to_hz(newm)
     return psola.vocode(v,sample_rate=sr,target_pitch=nf,fmin=65,fmax=900)
 
-def lilbaby(tv,voc,beat,sr):
+def lilbaby(tv,voc,beat,sr,vg=2.5):
     """แนวมิกซ์ Lil Baby: เสียงร้องหน้า สว่าง บีบแน่น ดับเบิลกว้าง ดีเลย์ 1/8 รีเวิร์บสั้น · มาสเตอร์ดัง"""
     tempo,_=librosa.beat.beat_track(y=beat.mean(1),sr=sr);tempo=float(np.atleast_1d(tempo)[0]) or 140.0
     while tempo<110:tempo*=2
@@ -44,10 +44,10 @@ def lilbaby(tv,voc,beat,sr):
     rev=Pedalboard([Reverb(room_size=.25,damping=.6,wet_level=1.0,dry_level=0.0,width=1.0),HighpassFilter(250)])(st,sr)
     out=st+.14*dly+.09*rev
     # match: vocal sits ~2.5 dB above original vocal level
-    rv=np.sqrt((voc**2).mean())+1e-9;ro=np.sqrt((out**2).mean())+1e-9;out*=rv/ro*10**(2.5/20)
+    rv=np.sqrt((voc**2).mean())+1e-9;ro=np.sqrt((out**2).mean())+1e-9;out*=rv/ro*10**(vg/20)
     mix=(beat.T+out).astype(np.float32)
     mix=Pedalboard([Compressor(-12,2,10,120)])(mix,sr)
-    m=pyln.Meter(sr);lu=m.integrated_loudness(mix.T);mix*=10**((-8.0-lu)/20)
+    m=pyln.Meter(sr);lu=m.integrated_loudness(mix.T);mix*=10**((-9.5-lu)/20)
     mix=Pedalboard([Limiter(-1.0,80)])(mix.astype(np.float32),sr)
     return mix.T,tempo
 for p in sorted(glob.glob('jobs/tune/*.bin')):
@@ -62,12 +62,13 @@ for p in sorted(glob.glob('jobs/tune/*.bin')):
         mix,sr=sf.read(td+'/mix.wav');voc,_=sf.read(td+'/sep/htdemucs/mix/vocals.wav');beat,_=sf.read(td+'/sep/htdemucs/mix/no_vocals.wav')
         L=min(len(mix),len(voc));mix,voc,beat=mix[:L],voc[:L],beat[:L]
         k,mode,pcs=key_of(beat.mean(1),sr);out={}
-        for name,stg,spd in meta.get('variants',[['medium',.85,25]]):
+        for vv in meta.get('variants',[['medium',.85,25]]):
+            name,stg,spd=vv[:3];vg=vv[3] if len(vv)>3 else 2.5
             vm=voc.mean(1);tv=tune(vm,sr,pcs,stg,spd)[:L];tv=np.pad(tv,(0,L-len(tv)))
             side=(voc[:,0]-voc[:,1])/2   # keep original stereo width of vocal
             tun=np.stack([tv+side,tv-side],1)
             if meta.get('chain')=='lilbaby' and name!='medium':
-                res,bpm=lilbaby(tv,voc,mix-voc,sr);out[name]=None
+                res,bpm=lilbaby(tv,voc,mix-voc,sr,vg);out[name]=None
             else:res=mix-voc+tun
             pk=np.abs(res).max()
             if pk>0.999:res*=0.999/pk
