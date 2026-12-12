@@ -45,10 +45,14 @@ for p in sorted(glob.glob('jobs/mvjob/*.bin')):
             tops=[];[tops.append(int(i)) for i in o if all(abs(i-j)>FPS for j in tops) and len(tops)<5]
             res['clips'][c]={'face':cov,'top':[[round(i/FPS,3),round(float(best[i]),3)] for i in tops],'mouth':[round(float(x),4) for x in m]}
         res['vocal_env']=[round(float(x),5) for x in ve]
-        try:
-            import whisper;mdl=whisper.load_model('large-v3');w=mdl.transcribe(td+'/sep/htdemucs/song/vocals.wav',language='th',word_timestamps=False)
-            res['whisper']=[[round(s['start'],2),round(s['end'],2),s['text']] for s in w['segments']]
-        except Exception as e:res['whisper_err']=str(e)[:200]
+        import whisper;mdl=whisper.load_model('large-v3');res['whisper']={}
+        def tr(path):
+            w=mdl.transcribe(path,language='th',fp16=False,temperature=0,condition_on_previous_text=False,no_speech_threshold=None,logprob_threshold=None,word_timestamps=True)
+            return [[round(s_['start'],2),round(s_['end'],2),s_['text'],[[round(x['start'],2),round(x['end'],2),x['word']] for x in s_.get('words',[])]] for s_ in w['segments']]
+        for nm,pth in [('vocals',td+'/sep/htdemucs/song/vocals.wav'),('mix',td+'/song.wav')]+[(c,td+'/'+c) for c in meta['clips']]:
+            try:res['whisper'][nm]=tr(pth)
+            except Exception as e:res['whisper'][nm]='ERR '+str(e)[:200]
+        sf.write(td+'/v.flac',voc,sr);import base64 as b6;res['vocals_flac']=b6.b64encode(open(td+'/v.flac','rb').read()).decode()
         body=json.dumps(res,ensure_ascii=False).encode()
     except Exception as e:
         import traceback;body=json.dumps({'ok':False,'err':traceback.format_exc()[-800:]}).encode()
