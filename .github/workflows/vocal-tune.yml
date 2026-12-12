@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get -qq install -y ffmpeg >/dev/null
           pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet demucs soundfile librosa psola cryptography
+          pip install --quiet demucs soundfile librosa psola cryptography pedalboard pyloudnorm
       - name: Tune
         run: SNS_SYNC_KEY="$(cat ~/.sns-key/priv.pem)" python jobs/tools/vocal_tune.py
       - name: Save results
