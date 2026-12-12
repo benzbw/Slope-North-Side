@@ -950,7 +950,7 @@ function scnDraw(x,W,H,t,S){var id=S[0],A=S[4],M=Math.min(W,H),E=function(v){v=c
  var vg=x.createRadialGradient(cx,H*.5,M*.35,cx,H*.5,Math.max(W,H)*.75);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,"+(id=="ink"?.2:.6)+")");x.fillStyle=vg;x.fillRect(0,0,W,H)}
 /* ป้ายบีต: ซื้อบีตขาดแล้วไม่มีป้าย · ที่เหลือ MIXTAPE · ชื่อมี remix = REMIX · ตั้งเองได้ใน localStorage bwbeattag (auto/none/MIXTAPE/REMIX) */
 var BEAT_OWNED=["dangerous","scaredtolove","ไม่ได้ยิน","donthear"];
-function beatTag(title){var o="auto";try{o=localStorage.getItem("bwbeattag")||"auto"}catch(e){}if(o=="none")return"";if(o!="auto")return o;var k=String(title||"").toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]/g,"");if(!k)return"";for(var i=0;i<BEAT_OWNED.length;i++)if(k.indexOf(BEAT_OWNED[i])>=0)return"";return/remix/.test(k)?"REMIX":"MIXTAPE"}
+function beatTag(title){var o="auto";try{o=localStorage.getItem("bwbeattag")||"auto"}catch(e){}if(o=="none")return"";if(o!="auto")return o;var k=String(title||"").toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]/g,"");for(var i=0;i<BEAT_OWNED.length;i++)if(k.indexOf(BEAT_OWNED[i])>=0)return"";return/remix/.test(k)?"REMIX":"MIXTAPE"}
 function drawIntroScene(x,W,H,t){var D=3.8,s0=99;try{if(synced&&N){s0=T[0]-CUT;if(s0<3.6)D=Math.max(2.8,Math.min(3.8,s0+2.2))}}catch(e){}if(t>D)return false;var up=s0<3.6?clamp01((t-(s0-.25))/.4):0;up=1-Math.pow(1-up,3);var I=introInfo(),S=scnFor(I.t||(window.SNSMETA&&SNSMETA.name)),M=Math.min(W,H),port=H>W*1.2,E=function(v){v=clamp01(v);return 1-Math.pow(1-v,3)};
  var out=clamp01((t-(D-.5))/.5),al=1-out*out;x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=al;
  x.save();var pz=1+.035*t/D;x.translate(W/2,H/2);x.scale(pz,pz);x.translate(-W/2,-H/2);scnDraw(x,W,H,t,S);x.restore();x.globalAlpha=al;
@@ -1038,7 +1038,7 @@ function frame0(){beat();var pn0=performance.now();
  els.forEach(function(e){var j=+e.dataset.i,on=T[j]<=t,c="l"+(on?" on v"+(j%4)+(j<k?" past":""):"");if(e.className!==c){var was=e.className.indexOf(" on")>-1;e.className=c;if(on&&!was&&!a.paused&&Math.abs(t-T[j])<.8)fx(j)}
   if(on){var ws=wordsOf(j),ch=e.children,q,st0=[];for(q=0;q<ch.length;q++)st0.push(wordT(j,ws[q]));for(q=0;q<ch.length;q++){var wc=ch[q].className,w0=wc.replace(" on","").replace(" now",""),nx=q+1<ch.length?st0[q+1]:(E&&E[j]!=null?E[j]:lineEnd(j)),w1=t>=st0[q]?w0+" on"+(t<nx?" now":""):w0;if(w1!==wc)ch[q].className=w1}}});
  (function(){var mc=$("mvc");if(MV.on){var w0=innerWidth,h0=innerHeight;if(mc.width!==w0||mc.height!==h0){mc.width=w0;mc.height=h0}if(!drawMV(mc.getContext("2d"),w0,h0,t,k))mc.getContext("2d").clearRect(0,0,w0,h0);mc._on=true}else{var w1=innerWidth,h1=innerHeight,am=ambMode()!="off"&&!LITE;if(am){if(mc.width!==w1||mc.height!==h1){mc.width=w1;mc.height=h1}var cx3=mc.getContext("2d");cx3.clearRect(0,0,w1,h1);drawAmb(cx3,w1,h1,t);mc._on=true}else if(mc._on){mc.getContext("2d").clearRect(0,0,mc.width,mc.height);mc._on=false}}})();
- (function(){var c=$("fxc");if(!c){c=document.createElement("canvas");c.id="fxc";document.body.appendChild(c)}var w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}var x=c.getContext("2d");if(c._on)x.clearRect(0,0,w,h);c._on=false;try{if(drawInterLive(x,t))c._on=true}catch(e){}if(lfxDraw(x,w,h,t))c._on=true;if(drawSketch(x,w,h,t))c._on=true;if(ENDC.on&&t>=endStart()){drawEnd(x,w,h,t);c._on=true}if(drawWM(x,w,h,t))c._on=true})();
+ (function(){var c=$("fxc");if(!c){c=document.createElement("canvas");c.id="fxc";document.body.appendChild(c)}var w=innerWidth,h=innerHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h}var x=c.getContext("2d");if(c._on)x.clearRect(0,0,w,h);c._on=false;try{if(drawInterLive(x,t))c._on=true}catch(e){}if(lfxDraw(x,w,h,t))c._on=true;if(drawSketch(x,w,h,t))c._on=true;if(ENDC.on&&t>=endStart()){drawEnd(x,w,h,t);c._on=true}if(drawWM(x,w,h,t))c._on=true;if(drawMixWM(x,w,h,t))c._on=true})();
  rowCap();
  /* ตัวหนังสือไม่เต้นตามจังหวะแล้ว (ให้นิ่ง อ่านง่าย) ฉากหลังยังเต้นอยู่ */if(st.style.transform)st.style.transform="";
  var es=ENDC.on&&t>=endStart();if($("endc").classList.contains("show")!==es){$("endc").classList.toggle("show",es);st.style.transition="opacity .6s";st.style.opacity=es?0:""}
@@ -2195,7 +2195,7 @@ function drawFrame(c,W,H,t){
  try{drawInter(x,W,H,t)}catch(e){}
  lfxDraw(x,W,H,t);drawSketch(x,W,H,t);
  if(ENDC.on)drawEnd(x,W,H,t);
- drawWM(x,W,H,t);
+ drawWM(x,W,H,t);drawMixWM(x,W,H,t);
  if(lineTile){x.fillStyle=x.createPattern(lineTile,"repeat");x.fillRect(0,0,W,H)}
  if(noiseTile){x.save();x.globalAlpha=.07;x.translate(-Math.random()*128,-Math.random()*128);x.fillStyle=x.createPattern(noiseTile,"repeat");x.fillRect(0,0,W+128,H+128);x.restore()}}
 var VLEN=0,VSEC=-1,VEND="auto",VBEST=-1,VBWHY="";
@@ -2800,6 +2800,12 @@ var WML=null;
 function wmLogo(){if(WML)return WML;if(!LOGO.complete||!LOGO.naturalWidth)return null;var S=256,c=document.createElement("canvas");c.width=c.height=S;var x=c.getContext("2d");x.drawImage(LOGO,0,0,S,S);try{var d=x.getImageData(0,0,S,S),p=d.data;for(var i=0;i<p.length;i+=4){var l=(p[i]+p[i+1]+p[i+2])/3,al=p[i+3]/255*clamp01((150-l)/90);p[i]=p[i+1]=p[i+2]=255;p[i+3]=al*255}x.putImageData(d,0,0)}catch(e){}WML=c;return c}
 function wmPos(W,H){return PRO.wmPos=="auto"?(H>W*1.2?"tl":"br"):PRO.wmPos}
 var WMC=null;
+/* ลายน้ำ MIXTAPE ทั้งคลิปจนจบ (เพลงที่ไม่ได้ซื้อบีต) · มุมตรงข้ามโลโก้ */
+var MXWC=null;function drawMixWM(x,W,H,t){var tg="";try{tg=beatTag(introInfo().t||(window.SNSMETA&&SNSMETA.name)||"")}catch(e){}if(!tg)return false;
+ var M=Math.min(W,H),port=H>W*1.2,pos="tl";try{pos=wmPos(W,H)}catch(e){}var right=!(pos=="tr"||pos=="br"),fs=M*.021,pad=M*.045,k=W+"x"+H+tg+right;
+ if(!MXWC||MXWC.k!==k){var c=document.createElement("canvas"),g=c.getContext("2d");g.font="700 "+fs+"px Montserrat,sans-serif";try{g.letterSpacing=(fs*.42)+"px"}catch(e){}var tw=g.measureText(tg).width,pw=Math.ceil(tw+fs*1.7),ph=Math.ceil(fs*2.1);c.width=pw+4;c.height=ph+4;g=c.getContext("2d");g.font="700 "+fs+"px Montserrat,sans-serif";try{g.letterSpacing=(fs*.42)+"px"}catch(e){}
+  g.fillStyle="rgba(0,0,0,.35)";g.strokeStyle="rgba(255,255,255,.85)";g.lineWidth=Math.max(1.5,M*.0022);g.beginPath();if(g.roundRect)g.roundRect(2,2,pw,ph,ph/2);else g.rect(2,2,pw,ph);g.fill();g.stroke();g.fillStyle="rgba(255,255,255,.92)";g.textBaseline="middle";g.textAlign="center";g.fillText(tg,2+pw/2+fs*.2,2+ph/2+1);MXWC={k:k,c:c}}
+ var cw=MXWC.c.width,ch=MXWC.c.height,xx=right?W-pad-cw:pad,yy=pad+(port?H*.035:0)+M*.012;x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=.85*clamp01(t/.4);x.drawImage(MXWC.c,xx,yy);x.restore();return true}
 function drawWM(x,W,H,t){if(!PRO.wm)return false;var fo=1;if(ENDC.on){var ea=t-endStart();if(ea>-.6)fo=clamp01(-ea/.6)}if(t<.4)fo*=clamp01(t/.4);if(fo<=.01)return false;
  var L0=wmLogo(),kk=W+"x"+H+"|"+wmPos(W,H)+"|"+(L0&&L0.complete?1:0)+"|"+TH.hot,gp0=(t%18)/1.3;
  if(gp0>=1){if(!WMC||WMC.k!==kk){var oc=document.createElement("canvas");oc.width=W;oc.height=H;drawWM0(oc.getContext("2d"),W,H,99,1);var bb=wmBox(W,H),bc=document.createElement("canvas");bc.width=bb[2];bc.height=bb[3];bc.getContext("2d").drawImage(oc,bb[0],bb[1],bb[2],bb[3],0,0,bb[2],bb[3]);WMC={k:kk,c:bc,b:bb}}
