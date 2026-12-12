@@ -1,0 +1,45 @@
+# Slope North Side · ออโต้จูนเสียงร้องฟรีบน GitHub Actions (เพลงเข้ารหัสทั้งขาไปและขากลับ)
+name: Vocal tune
+on:
+  push:
+    branches: [sync-jobs]
+    paths: ['tune/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: vocal-tune, cancel-in-progress: false }
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: sync-jobs, path: jobs, fetch-depth: 1 }
+      - name: Restore private key
+        id: key
+        uses: actions/cache/restore@v4
+        with: { path: ~/.sns-key, key: sns-sync-key-v1 }
+      - name: Need key
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          echo "no key"; exit 1
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Model cache
+        uses: actions/cache@v4
+        with: { path: ~/.cache/torch, key: sns-models-v1 }
+      - name: Install
+        run: |
+          sudo apt-get -qq install -y ffmpeg >/dev/null
+          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet demucs soundfile librosa psola cryptography
+      - name: Tune
+        run: SNS_SYNC_KEY="$(cat ~/.sns-key/priv.pem)" python jobs/tools/vocal_tune.py
+      - name: Save results
+        run: |
+          cd jobs
+          git config user.name "sns-cloud-sync"; git config user.email "actions@users.noreply.github.com"
+          git add -A; git diff --cached --quiet && exit 0
+          git commit -q -m "vocal tune results"
+          for i in 1 2 3 4 5; do git push -q origin HEAD:sync-jobs && exit 0; git pull -q --rebase origin sync-jobs || true; sleep 3; done
+          exit 1
