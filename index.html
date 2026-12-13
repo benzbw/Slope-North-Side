@@ -1957,12 +1957,25 @@ function rnd(n){var q=Math.sin(n*12.9898)*43758.5453;return q-Math.floor(q)}
 function clamp01(v){return v<0?0:v>1?1:v}
 /* จัดคำเป็นแถว: บรรทัดยาวตัดขึ้นแถวใหม่ (ไม่ย่อจนจิ๋ว ไม่ล้นขอบ) */
 var LMAXW=0;
-function lineLayout(x,j,sz,maxW,_b){var L0=lineLayout0(x,j,sz,maxW);if(_b===false||L0.n<2||!maxW)return L0;
+function lineLayout(x,j,sz,maxW,_b){var L0=lineLayoutP(x,j,sz,maxW);if(_b===false||L0.n<2||!maxW)return L0;
  /* เกลี่ยแถวให้ยาวพอๆ กัน และห้ามมีแถวที่เหลือคำเดียวโดดๆ: ลองหลายความกว้าง เลือกแบบที่สวยสุด */
  function score(L){var rc={},rw={};Object.keys(L.at).forEach(function(q){var A=L.at[q];rc[A.r]=(rc[A.r]||0)+1;var e=A.x+A.w;rw[A.r]=Math.max(rw[A.r]||-1e9,e)-0});var lone=0,ws=[];for(var r=0;r<L.n;r++){if((rc[r]||0)<=1&&L.n>1)lone++}
   var mx=L.maxRow,mn=1e9;var byR={};Object.keys(L.at).forEach(function(q){var A=L.at[q];if(!byR[A.r])byR[A.r]=[1e9,-1e9];byR[A.r][0]=Math.min(byR[A.r][0],A.x);byR[A.r][1]=Math.max(byR[A.r][1],A.x+A.w)});Object.keys(byR).forEach(function(r){mn=Math.min(mn,byR[r][1]-byR[r][0])});
-  return lone*1000+L.n*200+(mx-mn)/Math.max(1,mx)*100}
- var best=L0,bs=score(L0),w=L0.tot/L0.n*.98;for(var i=0;i<40&&w<=maxW*1.0001;i++){var L1=lineLayout0(x,j,sz,Math.min(w,maxW));if(L1.maxRow<=maxW+.5){var sc1=score(L1);if(sc1<bs){bs=sc1;best=L1}}w*=1.03}return best}
+  return lone*1000+(L.mid||0)*600+L.n*200+(mx-mn)/Math.max(1,mx)*100}
+ var best=L0,bs=score(L0),w=L0.tot/L0.n*.98;for(var i=0;i<40&&w<=maxW*1.0001;i++){var L1=lineLayoutP(x,j,sz,Math.min(w,maxW));if(L1.maxRow<=maxW+.5){var sc1=score(L1);if(sc1<bs){bs=sc1;best=L1}}w*=1.03}return best}
+/* จัดแถวตามวลี: ตัดขึ้นแถวใหม่ตรงช่องว่าง (จุดแบ่งประโยค) ก่อนเสมอ ถ้าวลีเดียวยาวเกินบรรทัดจึงค่อยตัดกลางวลี */
+function lineLayoutP(x,j,sz,maxW){var ws=wordsOf(j),up=LF[3]=="uppercase",gs=[],pv=null;
+ var TH_=/[\u0e00-\u0e7f]/,LA_=/[A-Za-z0-9]/;ws.forEach(function(p,q){if(p.ad)return;var tx=up?p.tx.toUpperCase():p.tx,sp=/^\s/.test(tx)||(pv&&/\s$/.test(pv)),cut=false;
+  if(!gs.length)cut=true;else if(pv&&/[,;:!?)\]]\s*$/.test(pv))cut=true;else if(sp){var pl=pv.replace(/\s+$/,"").slice(-1),cf=tx.replace(/^\s+/,"").charAt(0);cut=!(LA_.test(pl)&&LA_.test(cf))}
+  if(cut)gs.push([]);gs[gs.length-1].push({q:q,tx:tx});pv=tx});
+ var mid=0,rw=[0],last=[null],at={},tot=0,lh=sz*1.16,M=function(t){return x.measureText(t).width};
+ gs.forEach(function(g){var r=rw.length-1,gw=0;g.forEach(function(o,i){gw+=M(i==0&&!rw[r]?o.tx.replace(/^\s+/,""):o.tx)});var gwt=gw-(M(g[g.length-1].tx)-M(g[g.length-1].tx.replace(/\s+$/,"")));
+  if(rw[r]>0&&maxW&&rw[r]+gwt>maxW){rw.push(0);last.push(null);r++}
+  g.forEach(function(o){var s2=o.tx;if(!rw[r])s2=s2.replace(/^\s+/,"");var w=M(s2);if(rw[r]>0&&maxW&&rw[r]+M(s2.replace(/\s+$/,""))>maxW){mid++;rw.push(0);last.push(null);r++;s2=s2.replace(/^\s+/,"");w=M(s2)}
+   at[o.q]={r:r,x:rw[r],tx:s2,w:w};last[r]=at[o.q];rw[r]+=w;tot+=w})});
+ var n=rw.length,tw=rw.map(function(v,r){var L=last[r];return L?v-(L.w-M(L.tx.replace(/\s+$/,""))):v});
+ Object.keys(at).forEach(function(q){var A=at[q];A.x=-tw[A.r]/2+A.x;A.y=(A.r-(n-1)/2)*lh});
+ return{n:n,at:at,tot:tot,maxRow:Math.max.apply(null,tw),h:(n-1)*lh,mid:mid}}
 function lineLayout0(x,j,sz,maxW){var ws=wordsOf(j),up=LF[3]=="uppercase",rw=[0],last=[null],at={},tot=0,lh=sz*1.16;
  ws.forEach(function(p,q){if(p.ad)return;var s2=up?p.tx.toUpperCase():p.tx,r=rw.length-1;if(!rw[r])s2=s2.replace(/^\s+/,"");var w=x.measureText(s2).width;
   if(rw[r]>0&&maxW&&rw[r]+x.measureText(s2.replace(/\s+$/,"")).width>maxW){rw.push(0);last.push(null);r++;s2=s2.replace(/^\s+/,"");w=x.measureText(s2).width}
@@ -2033,6 +2046,8 @@ function lineFit(x,j,W,H){var ck=W+"x"+H+"|"+LF.join(",")+"|"+TSZ+"|"+N;if(ck!==
  var SB=safeBox(W,H),avail=SB.w/1.08,base=Math.min(W*(LN[j].h?.07:.064),H*(LN[j].h?.05:.044))*TSZ,sz=base,L;
  x.font=lfont(sz);L=lineLayout(x,j,sz,avail);
  if(L.maxRow>avail){sz*=avail/L.maxRow;x.font=lfont(sz);L=lineLayout(x,j,sz,avail)}
+ /* วลีเดียวยาวเกินบรรทัด: ย่อตัวลงได้ถึง 22% เพื่อไม่ต้องตัดกลางวลี */
+ if(L.mid){for(var k2=1;k2<=6&&L.mid;k2++){var s2=sz*(1-.04*k2);x.font=lfont(s2);var L2=lineLayout(x,j,s2,avail);if(!L2.mid||k2==6){if(!L2.mid){sz=s2;L=L2}else x.font=lfont(sz);break}}x.font=lfont(sz)}
  return LYC[j]={sz:sz,L:L,avail:avail}}
 var MAXROWS=4,LRW=null;
 function stackY(x,set,W,H,tagH){var hs=set.map(function(j){var F=lineFit(x,j,W,H);return F.sz*1.3+Math.min(F.L.h,(MAXROWS-1)*F.sz*1.16)}),tot=tagH,ys={};hs.forEach(function(h){tot+=h});var y=-tot/2+tagH;set.forEach(function(j,i){ys[j]=y+hs[i]/2;y+=hs[i]});return{ys:ys,top:-tot/2}}
