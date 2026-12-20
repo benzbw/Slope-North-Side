@@ -1983,6 +1983,7 @@ function lineLayout0(x,j,sz,maxW){var ws=wordsOf(j),up=LF[3]=="uppercase",rw=[0]
  var n=rw.length,tw=rw.map(function(v,r){var L=last[r];return L?v-(L.w-x.measureText(L.tx.replace(/\s+$/,"")).width):v});
  Object.keys(at).forEach(function(q){var A=at[q];A.x=-tw[A.r]/2+A.x;A.y=(A.r-(n-1)/2)*lh});
  return{n:n,at:at,tot:tot,maxRow:Math.max.apply(null,tw),h:(n-1)*lh}}
+var GHOSTW=true;try{GHOSTW=localStorage.getItem("bwghost")!=="0"}catch(e){}
 function drawLine(x,txt,sz,col,hook,sgi,age,j,t){
  var ws=wordsOf(j),tot=0,chroma=false,ads=[],cur0=null;
  x.font=lfont(sz);x.textAlign="left";
@@ -1992,7 +1993,7 @@ function drawLine(x,txt,sz,col,hook,sgi,age,j,t){
  var WSt=ws.map(function(p){return p.ad?null:wordT(j,p)}),lnEnd=(E&&E[j]!=null?E[j]:(j+1<N?T[j+1]:T[j]+3));
  function wEnd(q){for(var k=q+1;k<WSt.length;k++)if(WSt[k]!=null)return WSt[k];return lnEnd}
  var kar=ANIM=="kara",pw=ANIM=="kara"||ANIM=="bounce"||ANIM=="fx";
- ws.forEach(function(p,qi){if(p.ad)return;var wa=t-WSt[qi];if(wa<0&&!kar)return;
+ ws.forEach(function(p,qi){if(p.ad)return;var wa=t-WSt[qi];if(wa<0&&!kar){/* คำที่ยังไม่ร้อง: ขึ้นจางๆ ไว้ก่อน บรรทัดจะอยู่กลางเต็มรูป ไม่ดูชิดซ้าย */if(!GHOSTW)return;var AG=LY.at[qi];if(!AG)return;var gdy=0;if(LRW){if(AG.r<LRW.lo||AG.r>LRW.lo+MAXROWS-1)return;gdy=LRW.dy}x.save();x.globalAlpha*=.24;x.shadowBlur=0;x.shadowColor="transparent";x.fillStyle=col;x.fillText(AG.tx,AG.x,gdy+AG.y);x.restore();return}
   var AT=LY.at[qi],cur=AT.x,tx2=AT.tx,
    pp=clamp01(wa/.4),e=1-Math.pow(1-pp,3),al=clamp01(wa/.1),sc=1+(p.kw?.9:.6)*(1-e),dy=-sz*.12*(1-e),jx=0,gb=0,rot=0,fill=null,act=wa>=0&&t<wEnd(qi);
   if(kar){/* คาราโอเกะ: ทั้งบรรทัดขึ้นจางๆ คำที่กำลังร้องสว่าง ใหญ่ขึ้น เรืองแสง */al=wa<0?.3:1;sc=1;dy=0;if(act){var k1=clamp01(wa/.12);sc=1+.12*k1;dy=-sz*.06*k1;gb=sz*.5;fill="#fff"}else if(wa<0)fill=null}
@@ -2201,8 +2202,8 @@ function pkEvents(){var D=pkData(),key=PKK;if(PKEV&&PKEK==key)return PKEV;var ev
  PKEK=key;PKEV=ev;return ev}
 function pkStamp(x,W,H,t){if(!PK_ON||!N)return false;var any=false,M=Math.min(W,H);pkEvents().forEach(function(e){var a=t-e.t;if(a<0||a>1.1)return;any=true;
   var up=LF[3]=="uppercase",w=up?e.w.toUpperCase():e.w,fs=M*.34;x.save();x.font=lfont(fs);var mw=x.measureText(w).width;if(mw>W*.8){fs*=W*.8/mw;x.font=lfont(fs)}
-  var e1=clamp01(a/.18),k=1.18-.2*(1-Math.pow(1-e1,3))+a*.03,al=a<.18?e1:(1-clamp01((a-.35)/.75));x.globalAlpha=al*.3;x.textAlign="center";x.textBaseline="middle";
-  x.translate(W/2,H*.46);x.scale(k,k);x.lineWidth=Math.max(2,fs*.025);x.strokeStyle=TH.hot;x.strokeText(w,0,0);x.globalAlpha=al*.1;x.fillStyle=TH.hot;x.fillText(w,0,0);
+  var e1=clamp01(a/.18),k=1.18-.2*(1-Math.pow(1-e1,3))+a*.03,al=a<.18?e1:(1-clamp01((a-.35)/.75));x.globalAlpha=al*.16;x.textAlign="center";x.textBaseline="middle";
+  x.translate(W/2,H*.46);x.scale(k,k);x.lineWidth=Math.max(2,fs*.025);x.strokeStyle=TH.hot;x.strokeText(w,0,0);x.globalAlpha=al*.05;x.fillStyle=TH.hot;x.fillText(w,0,0);
   if(a<.1){x.setTransform(1,0,0,1,0,0);x.globalAlpha=(1-a/.1)*.07;x.fillStyle="#fff";x.fillRect(0,0,W,H)}x.restore()});return any}
 /* ---------- ฉากคั่นช่วงดนตรี (ช่วงที่มีแต่บีต/แอดลิบ ไม่มีเนื้อ) ----------
    สไตล์ "samurai": ภาพวาดญี่ปุ่น (กระดาษวาชิ พระอาทิตย์แดง ภูเขาหมึก) ซามูไรสองคนดวลดาบตามจังหวะบีต
